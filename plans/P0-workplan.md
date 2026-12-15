@@ -1,5 +1,7 @@
 # Phase 0 Workplan: Foundation, Build System & Terminal Engine
 
+**Status:** Done (0.1.0, 2026-11-13).
+
 This workplan defines the concrete engineering tasks, module boundaries, data structures, and verification criteria to implement **Phase 0** of [`ROADMAP.md`](../ROADMAP.md).
 
 ---

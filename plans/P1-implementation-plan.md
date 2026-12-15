@@ -1,5 +1,7 @@
 # Implementation Plan: Phase 1 (v0.2.0) Native CSV/TSV Loaders & Grid Navigation (MVP)
 
+**Status:** Done (0.2.0, 2026-11-13).
+
 The next milestone for `tam-data` is **Phase 1: Native CSV/TSV Loaders & Grid Navigation (MVP / `v0.2.0`)**, transitioning the project from a foundation demo into a fully functional, zero-Python tabular multitool.
 
 ---

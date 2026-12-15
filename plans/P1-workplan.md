@@ -1,5 +1,7 @@
 # Phase 1 Workplan: Native CSV/TSV Loaders & Grid Navigation (MVP)
 
+**Status:** Done (0.2.0, 2026-11-13).
+
 This workplan defines the concrete engineering tasks, module boundaries, data structures, and verification criteria to implement **Phase 1** of [`ROADMAP.md`](../ROADMAP.md).
 
 ---

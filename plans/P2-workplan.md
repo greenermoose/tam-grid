@@ -1,5 +1,7 @@
 # Phase 2 Workplan: Selection, Search, Filtering & Sorting
 
+**Status:** Done (0.3.0, 2026-11-13).
+
 This workplan defines the concrete engineering tasks, module boundaries, data structures, and verification criteria to implement **Phase 2 (`v0.3.0`)** of [`ROADMAP.md`](../ROADMAP.md).
 
 ---
