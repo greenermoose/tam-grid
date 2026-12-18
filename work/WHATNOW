@@ -3,10 +3,17 @@ WHATNOW
 What tam-grid is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W8
+Updated: 2026-12-18, with W9
 
 
 STATE
+
+  Brought tam-grid up to the tam-idol 1.8.1 standard (W9): migrated
+  ROADMAP.md to PH01–PH08 headings and zero-padded plans/P01–P08 files
+  (renumbering P0-workplan.md to P08-workplan.md for PH01 so all plan
+  IDs satisfy P01+), updated plans/README-plans and README, added
+  tools/make-timer.lua, and wired Makefile targets to the Make script
+  timing standard (TIMING ?= 1). Program VERSION remains 1.2.0.
 
   1.2.0 on dev: default make install to ~/.local; cached sort keys;
   16-byte td_val_t; JSONL object-line fast path with zero-copy strings;

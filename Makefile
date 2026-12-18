@@ -5,6 +5,14 @@
 # `pkg-config libtam`; set LIBTAM_PREFIX (or LIBTAM_CFLAGS/LIBTAM_LIBS) for a
 # prefix outside pkg-config's default search path.
 
+LUA      ?= lua
+TIMING   ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+
 CC       ?= cc
 CFLAGS   ?= -O2 -Wall -Wextra -Wpedantic -Werror -std=c17
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE -Isrc
@@ -106,11 +114,20 @@ TEST_LDFLAGS ?= -fsanitize=address,undefined
 
 CONFIG := $(CC)|$(CPPFLAGS)|$(CFLAGS)|$(TEST_CFLAGS)|$(TEST_LDFLAGS)|$(LDFLAGS)|$(LDLIBS)|$(LIBTAM_CFLAGS)|$(LIBTAM_LIBS)|$(PREFIX)
 
-.PHONY: all command test smoke bench bench-quick install uninstall clean libtam-check FORCE
+.PHONY: all _all command _command test _test smoke _smoke bench _bench bench-quick _bench-quick install _install uninstall _uninstall clean _clean libtam-check FORCE
 .DEFAULT_GOAL := all
 
-all: command
-command: $(BIN)
+all:
+	+@$(RUN_SESSION) "tam-grid: all" $(MAKE) --no-print-directory _all
+
+_all:
+	+@$(RUN_STAGE) "Build tam-grid" $(MAKE) --no-print-directory $(BIN)
+
+command:
+	+@$(RUN_SESSION) "tam-grid: command" $(MAKE) --no-print-directory _command
+
+_command:
+	+@$(RUN_STAGE) "Build tam-grid" $(MAKE) --no-print-directory $(BIN)
 
 $(BUILD):
 	mkdir -p $(BUILD)/obj $(BUILD)/test/src $(BUILD)/bench_obj
@@ -146,13 +163,19 @@ $(TEST_BIN): $(TEST_OBJS) | $(BUILD)
 	$(CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $(TEST_OBJS) $(LDFLAGS) \
 		$(LIBTAM_LIBS) $(LDLIBS) -o $@
 
-test: $(TEST_BIN)
-	ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
-	UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
-	./$(TEST_BIN)
+test:
+	+@$(RUN_SESSION) "tam-grid: test" $(MAKE) --no-print-directory _test
 
-smoke: $(BIN)
-	sh tests/smoke.sh $(BIN)
+_test:
+	+@$(RUN_STAGE) "Build unit tests" $(MAKE) --no-print-directory $(TEST_BIN)
+	@$(RUN_STAGE) "Unit tests" env ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./$(TEST_BIN)
+
+smoke:
+	+@$(RUN_SESSION) "tam-grid: smoke" $(MAKE) --no-print-directory _smoke
+
+_smoke:
+	+@$(RUN_STAGE) "Build tam-grid" $(MAKE) --no-print-directory $(BIN)
+	@$(RUN_STAGE) "Smoke tests" sh tests/smoke.sh $(BIN)
 
 $(BUILD)/bench_obj/%.o: bench/%.c $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
 	@mkdir -p $(BUILD)/bench_obj
@@ -161,20 +184,37 @@ $(BUILD)/bench_obj/%.o: bench/%.c $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-chec
 $(BENCH_BIN): $(BENCH_OBJS) | $(BUILD)
 	$(CC) $(BENCH_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
-bench-quick: $(BIN) $(BENCH_BIN)
-	./$(BENCH_BIN) --quick
+bench-quick:
+	+@$(RUN_SESSION) "tam-grid: bench-quick" $(MAKE) --no-print-directory _bench-quick
 
-bench: $(BIN) $(BENCH_BIN)
-	./$(BENCH_BIN) --full
+_bench-quick:
+	+@$(RUN_STAGE) "Build benchmarks" $(MAKE) --no-print-directory $(BIN) $(BENCH_BIN)
+	@$(RUN_STAGE) "Quick benchmarks" ./$(BENCH_BIN) --quick
 
-install: $(BIN)
-	install -d $(DESTDIR)$(BINDIR)
-	install -m 755 $(BIN) $(DESTDIR)$(BINDIR)/tam-grid
+bench:
+	+@$(RUN_SESSION) "tam-grid: bench" $(MAKE) --no-print-directory _bench
+
+_bench:
+	+@$(RUN_STAGE) "Build benchmarks" $(MAKE) --no-print-directory $(BIN) $(BENCH_BIN)
+	@$(RUN_STAGE) "Full benchmarks" ./$(BENCH_BIN) --full
+
+install:
+	+@$(RUN_SESSION) "tam-grid: install" $(MAKE) --no-print-directory _install
+
+_install:
+	+@$(RUN_STAGE) "Build tam-grid" $(MAKE) --no-print-directory $(BIN)
+	@$(RUN_STAGE) "Install tam-grid" sh -c 'install -d $(DESTDIR)$(BINDIR) && install -m 755 $(BIN) $(DESTDIR)$(BINDIR)/tam-grid'
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/tam-grid
+	+@$(RUN_SESSION) "tam-grid: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
+	@$(RUN_STAGE) "Uninstall tam-grid" rm -f $(DESTDIR)$(BINDIR)/tam-grid
 
 clean:
-	rm -rf $(BUILD)
+	+@$(RUN_SESSION) "tam-grid: clean" $(MAKE) --no-print-directory _clean
+
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf $(BUILD)
 
 FORCE:

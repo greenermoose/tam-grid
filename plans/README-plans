@@ -1,19 +1,15 @@
 PLANS
 
-This folder holds one plan per work phase of this repository's project.
-A phase covers a range of versions; ROADMAP.md lists the milestones and
-their version numbers, and each plan says how to reach them.
+This folder holds phase plans and supporting plans. ROADMAP.md lists
+ordered phases, their milestones, and the plan for each phase.
 
 
 NAMING
 
-  P<n>-<name>.md, numbered in the order the phases run, for example
-  P1-foundation.md for 0.0.x. IN THIS REPOSITORY, below, lists the
-  plans with their version ranges.
-
-  Numbers are never reused. A new phase gets the next number, even when
-  it runs between two existing ones; its version range says where it
-  fits.
+  Roadmap phases use PH01, PH02, and so on in milestone order. Plan
+  files use P01-<name>.md, P02-<name>.md, and so on. Use at least two
+  digits in both identifiers. A plan keeps its number when the roadmap
+  order changes. Assign new plans the next unused number.
 
 
 WHAT A PLAN HOLDS
@@ -40,15 +36,14 @@ KEEPING PLANS CURRENT
     plan.
 
 
-
 IN THIS REPOSITORY
 
-  P0-workplan.md                0.1.0: foundation, build and terminal
-  P1-workplan.md                0.2.0: CSV/TSV MVP and grid navigation
-  P1-implementation-plan.md     0.2.0: detailed loader/navigation plan
-  P2-workplan.md                0.3.0: selection, search and sorting
-  P3-editing-and-cmdlog.md      0.4.0: editing, undo/redo, command log
-  P4-analytics-and-joins.md     0.5.0: aggregators, frequency, joins
-  P5-expressions.md             0.6.0: C expression engine and columns
-  P6-metasheets-and-v1.md       1.0.0: metasheets, plotting, loaders
-  P7-performance-and-libtam.md  1.0.1-1.2.0: benchmarks, perf, libtam
+  PH01 / P08-workplan.md                0.1.0: foundation, build and terminal
+  PH02 / P01-workplan.md                0.2.0: CSV/TSV MVP and grid navigation
+  PH02 / P01-implementation-plan.md     0.2.0: detailed loader/navigation plan
+  PH03 / P02-workplan.md                0.3.0: selection, search and sorting
+  PH04 / P03-editing-and-cmdlog.md      0.4.0: editing, undo/redo, command log
+  PH05 / P04-analytics-and-joins.md     0.5.0: aggregators, frequency, joins
+  PH06 / P05-expressions.md             0.6.0: C expression engine and columns
+  PH07 / P06-metasheets-and-v1.md       1.0.0: metasheets, plotting, loaders
+  PH08 / P07-performance-and-libtam.md  1.0.1-1.2.0: benchmarks, perf, libtam
