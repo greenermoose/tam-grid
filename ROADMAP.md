@@ -3,7 +3,7 @@
 `tam-grid` is Tamlinux's pure-C17, zero-Python tabular data explorer and
 editor inspired by VisiData, built on `libtam`.
 
-- **Current version:** `1.2.0` (branch `dev`)
+- **Current version:** `1.2.1` (branch `dev`)
 - **Progress:** 8 of 8 phases done (PH01–PH08)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions marked
   phases through `1.0.0`, post-1.0 patches fix defects/hotspots and minor
