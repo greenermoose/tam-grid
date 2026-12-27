@@ -3,10 +3,13 @@ WHATNOW
 What tam-grid is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W9
+Updated: 2026-12-27, with W10
 
 
 STATE
+
+  1.2.2 on dev (W10): shorter rebuilds. The program is unchanged. Not
+  installed.
 
   Brought tam-grid up to the tam-idol 1.8.1 standard (W9): migrated
   ROADMAP.md to PH01–PH08 headings and zero-padded plans/P01–P08 files

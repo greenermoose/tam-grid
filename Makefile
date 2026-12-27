@@ -65,7 +65,6 @@ LDFLAGS  ?=
 LDLIBS   ?= -lm
 
 TD_BUILD_ID := $(shell git -C $(CURDIR) describe --always --dirty 2>/dev/null)
-CPPFLAGS += -DTD_BUILD_ID=\"$(TD_BUILD_ID)\"
 
 BUILD    := build
 BIN       := $(BUILD)/tam-grid
@@ -75,11 +74,6 @@ BENCH_BIN := $(BUILD)/bench_tam-grid
 SRC := src/arena.c src/val.c src/expr.c src/sheet.c src/csv.c src/json.c \
        src/formats.c src/options.c src/metasheets.c src/plot.c src/term.c \
        src/input.c src/clipboard.c src/cmdlog.c src/agg.c src/tam-grid.c
-DEPS := src/version.h src/utf8.h src/arena.h src/val.h src/expr.h src/sheet.h \
-        src/csv.h src/json.h src/formats.h src/options.h src/metasheets.h \
-        src/plot.h src/term.h src/input.h src/clipboard.h src/cmdlog.h \
-        src/agg.h src/tam-grid.h
-
 VERSION_FILE := VERSION
 TD_VERSION := $(shell tr -d '[:space:]' < $(VERSION_FILE))
 TD_VERSION_MAJOR := $(shell echo $(TD_VERSION) | cut -d. -f1)
@@ -161,18 +155,31 @@ ifneq ($(LIBTAM_ERROR),)
 	@exit 1
 endif
 
-$(BUILD)/obj/%.o: src/%.c $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -c $< -o $@
+# Only the program and benchmark report the Git identity.
+IDENTITY_OBJS := $(BUILD)/obj/tam-grid.o $(BUILD)/test/src/tam-grid.o $(BUILD)/bench_obj/bench_tam_grid.o
+$(IDENTITY_OBJS): src/version.h $(BUILD)/.identity
+$(IDENTITY_OBJS): private CPPFLAGS += -DTD_BUILD_ID=\"$(TD_BUILD_ID)\"
+
+$(BUILD)/.identity: FORCE | $(BUILD)
+	@printf '%s\n' '$(TD_BUILD_ID)' | cmp -s - $@ || printf '%s\n' '$(TD_BUILD_ID)' > $@
+
+LIBTAM_ARCHIVE ?= $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam))/libtam.a))
+$(BIN) $(TEST_BIN) $(BENCH_BIN): $(LIBTAM_ARCHIVE)
+
+-include $(OBJS:.o=.d) $(TEST_OBJS:.o=.d) $(BENCH_OBJS:.o=.d)
+
+$(BUILD)/obj/%.o: src/%.c $(BUILD)/.flags | $(BUILD) libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
 
 $(BIN): $(OBJS) | $(BUILD)
 	$(CC) $(OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
 
-$(BUILD)/test/src/%.o: src/%.c $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
+$(BUILD)/test/src/%.o: src/%.c $(BUILD)/.flags | $(BUILD) libtam-check
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_CFLAGS) $(LIBTAM_CFLAGS) \
-		-DTD_TAM_GRID_NO_MAIN -c $< -o $@
+		-DTD_TAM_GRID_NO_MAIN -MMD -MP -c $< -o $@
 
-$(BUILD)/test/%.o: tests/%.c tests/test.h $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_CFLAGS) $(LIBTAM_CFLAGS) -c $< -o $@
+$(BUILD)/test/%.o: tests/%.c $(BUILD)/.flags | $(BUILD) libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
 
 $(TEST_BIN): $(TEST_OBJS) | $(BUILD)
 	$(CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $(TEST_OBJS) $(LDFLAGS) \
@@ -192,9 +199,9 @@ _smoke:
 	+@$(RUN_STAGE) "Build tam-grid" $(MAKE) $(PAR) --no-print-directory $(BIN)
 	@$(RUN_STAGE) "Smoke tests" sh tests/smoke.sh $(BIN)
 
-$(BUILD)/bench_obj/%.o: bench/%.c $(DEPS) $(BUILD)/.flags | $(BUILD) libtam-check
+$(BUILD)/bench_obj/%.o: bench/%.c $(BUILD)/.flags | $(BUILD) libtam-check
 	@mkdir -p $(BUILD)/bench_obj
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -MMD -MP -c $< -o $@
 
 $(BENCH_BIN): $(BENCH_OBJS) | $(BUILD)
 	$(CC) $(BENCH_OBJS) $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -o $@
