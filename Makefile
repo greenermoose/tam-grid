@@ -5,7 +5,7 @@
 # `pkg-config libtam`; set LIBTAM_PREFIX (or LIBTAM_CFLAGS/LIBTAM_LIBS) for a
 # prefix outside pkg-config's default search path.
 
-LUA      ?= lua
+LUA      ?= lua5.5
 TIMING   ?= 1
 export TIMING
 
