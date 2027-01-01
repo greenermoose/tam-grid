@@ -8,6 +8,9 @@ Updated: 2026-12-27, with W10
 
 STATE
 
+  1.2.3 on dev (W11): Ctrl+G and Meta+G open and close the help sheet.
+  Plain g stays its prefix key until Fred decides.
+
   1.2.2 on dev (W10): shorter rebuilds. The program is unchanged. Not
   installed.
 

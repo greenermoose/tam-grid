@@ -27,6 +27,7 @@
 #include "utf8.h"
 #include "version.h"
 #include <tam_parse.h>
+#include <tam_tty.h>
 
 static uint32_t td_first_cp(const char *s)
 {
@@ -1464,6 +1465,11 @@ bool td_exec_action(td_cmd_t cmd, const char *input_arg, td_exec_ctx_t *ctx,
         break;
     }
     case TD_CMD_SHOW_HELP: {
+        td_sheet_t *on = td_stack_active(ctx->stack);
+        if (on && on->kind == TD_SHEET_HELP) { /* the Guide key closes it */
+            td_sheet_free(td_stack_pop(ctx->stack));
+            break;
+        }
         td_sheet_t *mh = td_meta_help_build();
 
         ok = td_push_derived_sheet(ctx, mh, "cannot build help sheet",
@@ -1868,6 +1874,11 @@ static void td_cleanup_early(const char **files, td_options_t *opts,
     td_cmdlog_free(cmdlog);
 }
 
+static bool take_guide(void *data)
+{
+    return tam_tty_guide_take(data);
+}
+
 int main(int argc, char **argv)
 {
     bool demo = false;
@@ -2156,6 +2167,12 @@ int main(int argc, char **argv)
     exec_ctx.term = &term;
 
     td_key_reader_fd(&reader, term.fd_in);
+    tam_tty_t guide_tty;
+    bool guide_open = tam_tty_open(&guide_tty, term.fd_in, term.fd_in) == 0;
+    if (guide_open && (reader.guide_fd = tam_tty_guide_watch(&guide_tty)) >= 0) {
+        reader.guide_take = take_guide;
+        reader.guide_data = &guide_tty;
+    }
     td_input_init(&input);
     td_prompt_init(&prompt);
     memset(&view, 0, sizeof(view));
@@ -2263,6 +2280,8 @@ int main(int argc, char **argv)
         td_handle_command(cmd, &exec_ctx, &prompt);
     }
 
+    if (guide_open)
+        tam_tty_close(&guide_tty);
     td_term_close(&term);
     td_prompt_free(&prompt);
     td_stack_free(&stack);

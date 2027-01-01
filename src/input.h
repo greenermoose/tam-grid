@@ -54,6 +54,11 @@ typedef struct {
     int pushback;
     int esc_timeout_ms;
     bool eof;           /* the terminal hung up or input ended */
+    /* A Guide request (Meta+G) arriving beside the input; it reads as
+     * Ctrl+G. guide_take is NULL when none is watched. */
+    int guide_fd;
+    bool (*guide_take)(void *data);
+    void *guide_data;
 } td_key_reader_t;
 
 void td_key_reader_mem(td_key_reader_t *r, const void *data, size_t len);

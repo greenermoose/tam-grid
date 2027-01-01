@@ -56,10 +56,17 @@ static int td_reader_get(td_key_reader_t *r, int timeout_ms)
     if (r->buf_pos < r->buf_len)
         return r->buf[r->buf_pos++];
 
-    struct pollfd pfd = { .fd = r->fd, .events = POLLIN, .revents = 0 };
-    int rc = poll(&pfd, 1, timeout_ms);
+    struct pollfd pfd[2] = {
+        { .fd = r->fd, .events = POLLIN },
+        { .fd = r->guide_take ? r->guide_fd : -1, .events = POLLIN },
+    };
+    int rc = poll(pfd, 2, timeout_ms);
 
     if (rc <= 0)
+        return -1;
+    if ((pfd[1].revents & POLLIN) && r->guide_take(r->guide_data))
+        return 7; /* Ctrl+G */
+    if (!pfd[0].revents)
         return -1;
     ssize_t n = read(r->fd, r->buf, sizeof(r->buf));
     if (n == 0 || (n < 0 && errno != EINTR && errno != EAGAIN))
@@ -321,6 +328,7 @@ static td_cmd_t td_input_single(td_key_t key)
         return TD_CMD_NONE;
 
     switch (key.ch) {
+    case 7: return TD_CMD_SHOW_HELP; /* Ctrl+G */
     case ' ': return TD_CMD_COMMAND_PALETTE;
     case 'h': return TD_CMD_LEFT;
     case 'j': return TD_CMD_DOWN;
