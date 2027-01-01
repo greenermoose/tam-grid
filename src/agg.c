@@ -934,7 +934,7 @@ void td_sheet_refresh_col_aggs(td_sheet_t *s)
     }
 }
 
-/* ---- Frequency Sheet (F / gF) ---- */
+/* ---- Frequency Sheet (F / ,F) ---- */
 
 typedef struct {
     size_t offset;

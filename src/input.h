@@ -167,7 +167,7 @@ typedef enum {
 } td_cmd_t;
 
 typedef struct {
-    int prefix; /* 0 none, 1 g, 2 z, 3 gz */
+    int prefix; /* 0 none, 1 comma, 2 z, 3 comma-z */
 } td_input_t;
 
 void td_input_init(td_input_t *in);

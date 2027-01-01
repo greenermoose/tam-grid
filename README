@@ -19,9 +19,9 @@ and duplication, cross-sheet yank/paste, per-sheet undo/redo, deterministic
 command replay (-p / -b), column aggregators with persistent footers,
 frequency tables with drill-down, statistical describe sheets, pivot/melt,
 multi-mode sheet joins, embedded expression evaluation (td_expr), computed
-columns (= / g=), delimiter/regex column splitting (: / ;), metasheets
-(S / gS / C / gC / O), interactive help & command palette (Ctrl+H / Space),
-and terminal plotting (. / g.). The long-term ambition is VisiData's core
+columns (= / ,=), delimiter/regex column splitting (: / ;), metasheets
+(S / ,S / C / ,C / O), interactive help & command palette (Ctrl+H / Space),
+and terminal plotting (. / ,.). The long-term ambition is VisiData's core
 workflows in pure C; full feature parity with Python VisiData plugins is
 not a current capability.
 
@@ -41,32 +41,32 @@ WHAT WORKS TODAY
   options.
 - Grid navigation with arrow keys or h/j/k/l, paging, row/column jumps,
   distinct-value jumps (< / >), and blank-cell jumps ({ / }).
-- Row selection (s/u/t/gs/gu/gt), regex selection (| / \ / g| / g\), regex
-  search (/ / ? / g/ / g? / n / N), filtered sheet extraction ("), row
-  deletion (d / gd, pushing deleted rows to the yank ring), and stable
-  typed single/multi-column sorting ([ / ] / g[ / g]).
-- In-place cell/row/column editing: cell edit with prompt history (e / ge),
-  cell clearing (zd / gzd), blank row/column insertion (a / ga / za), and
-  in-place row/column duplication (g" / z").
-- Cross-sheet clipboard/yank ring (y/gy/zy/gzy, p/P/zp) and lossless
+- Row selection (s/u/t/,s/,u/,t), regex selection (| / \ / ,| / ,\), regex
+  search (/ / ? / ,/ / ,? / n / N), filtered sheet extraction ("), row
+  deletion (d / ,d, pushing deleted rows to the yank ring), and stable
+  typed single/multi-column sorting ([ / ] / ,[ / ,]).
+- In-place cell/row/column editing: cell edit with prompt history (e / ,e),
+  cell clearing (zd / ,zd), blank row/column insertion (a / ,a / za), and
+  in-place row/column duplication (," / z").
+- Cross-sheet clipboard/yank ring (y/,y/zy/,zy, p/P/zp) and lossless
   per-sheet undo/redo (U / R).
 - Tabular command log (D), .vd script saving (Ctrl+S), and deterministic
   CLI replay (-p/--play, -b/--batch).
 - Analytical workflows: 12 built-in aggregators (+ / z+) with persistent
-  footer rows, frequency tables (F / gF) with histogram bars and
+  footer rows, frequency tables (F / ,F) with histogram bars and
   Enter-to-dive extraction, statistical Describe sheet (I), pivot (W),
   melt (M), and stack joins (&: inner/outer/full/diff/append/extend).
 - Embedded C expression evaluator (td_expr) with arithmetic, relational,
   logical, ternary, string, math, and date functions; computed columns (=),
-  selected-cell expression assignment (g=), and delimiter/regex column
+  selected-cell expression assignment (,=), and delimiter/regex column
   splitting (: / ;).
 - Column hiding/unhiding (- / gv), reordering (H / L), renaming (^),
-  autosizing/manual width (_ / g_ / z_), pinning (!), and type changes
+  autosizing/manual width (_ / ,_ / z_), pinning (!), and type changes
   (# / % / $ / @ / ~ / z~).
-- Metasheets: Sheets (S / gS), Columns (C / gC), Options (O with tam_ini
+- Metasheets: Sheets (S / ,S), Columns (C / ,C), Options (O with tam_ini
   persistence via tam_xdg_path), and Directory browsing.
 - Searchable command palette (Space), interactive help sheet (Ctrl+H), and
-  terminal scatter/bar plots (. / g.) using Unicode Braille with automatic
+  terminal scatter/bar plots (. / ,.) using Unicode Braille with automatic
   ASCII/block fallback on Linux VTs.
 - Atomic CSV/TSV/JSON/JSONL/.vd saving (Ctrl+S) via tam_fs_write_atomic.
 - Typed values, sheet-stack infrastructure, a prompt editor with history,
@@ -135,31 +135,31 @@ demo contains eight built-in rows; no input file is required.
 
   Arrow keys or h / j / k / l   Move between cells
   Ctrl+F / Ctrl+B               Page down / up
-  gg / G                        First / last row
-  gh / gl                       First / last visible column
+  ,, / G                        First / last row
+  ,h / ,l                       First / last visible column
   s / u / t                     Select / unselect / toggle the current row
   | / \                         Select / unselect rows matching a regex in
                                 the current column
   / / ? / n / N                 Search forward / backward / next / prev match
-  " / d / gd                    Duplicate selected / delete row / selected
-  e / ge / zd / gzd             Edit cell / set selected / clear cell / selected
-  a / ga / za                   Insert blank row / N rows / append blank col
-  = / g=                        Add computed expr col / set selected by expr
+  " / d / ,d                    Duplicate selected / delete row / selected
+  e / ,e / zd / ,zd             Edit cell / set selected / clear cell / selected
+  a / ,a / za                   Insert blank row / N rows / append blank col
+  = / ,=                        Add computed expr col / set selected by expr
   : / ;                         Split column by delimiter / regex captures
-  g" / z"                       Duplicate current row / column in-place
-  y / gy / zy / gzy             Yank row / selected rows / cell / selected
+  ," / z"                       Duplicate current row / column in-place
+  y / ,y / zy / ,zy             Yank row / selected rows / cell / selected
   p / P / zp                    Paste after / before / into cell(s)
   U / R / D                     Undo / redo / open Command Log (cmdlog)
-  F / gF / Enter                Frequency table (col / keys) / dive into bin
+  F / ,F / Enter                Frequency table (col / keys) / dive into bin
   + / z+                        Attach persistent / one-off aggregator(s)
   I / W / M                     Describe summary / Pivot / Melt wide table
   &                             Join top two sheets (inner/outer/full/diff/
                                 append/extend)
-  [ / ] / g[ / g]               Sort ascending / descending (col or keys)
+  [ / ] / ,[ / ,]               Sort ascending / descending (col or keys)
   !                             Pin or unpin the current column
   _ / ^ / -                     Autosize / rename / hide the current column
   S / C / O                     Open Sheets / Columns / Options metasheet
-  . / g.                        Terminal scatter plot / bar chart
+  . / ,.                        Terminal scatter plot / bar chart
   Space / Ctrl+H                Open command palette / help sheet
   q                             Close the sheet and exit
 

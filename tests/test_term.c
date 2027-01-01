@@ -130,7 +130,7 @@ void test_term(void)
     TD_CHECK_INT(td_term_init(&t, 10, 80, "linux", "en_US.UTF-8"), 0);
     memset(&view, 0, sizeof(view));
     view.message = "hello";
-    view.pending = "g";
+    view.pending = ",";
     td_view_render(&t, &st, &view);
 
     TD_CHECK_INT(td_term_back_cell(&t, 0, 0).ch, '~');
@@ -157,10 +157,10 @@ void test_term(void)
     TD_CHECK_INT(td_term_back_cell(&t, 8, 19).ch, 'n');
     TD_CHECK_INT(td_term_back_cell(&t, 8, 25).ch, 'h');
 
-    /* Mode/keybindings bar (row 9): "PREFIX g | q:quit-all ..." */
+    /* Mode/keybindings bar (row 9): "PREFIX , | q:quit-all ..." */
     TD_CHECK(td_term_back_cell(&t, 9, 0).attr & TD_ATTR_BOLD);
     TD_CHECK_INT(td_term_back_cell(&t, 9, 0).ch, 'P');
-    TD_CHECK_INT(td_term_back_cell(&t, 9, 7).ch, 'g');
+    TD_CHECK_INT(td_term_back_cell(&t, 9, 7).ch, ',');
     TD_CHECK_INT(td_term_back_cell(&t, 9, 9).ch, '|');
     TD_CHECK_INT(td_term_back_cell(&t, 9, 11).ch, 'q');
     TD_CHECK_INT(td_term_back_cell(&t, 9, 12).ch, ':');

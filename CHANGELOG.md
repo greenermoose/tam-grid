@@ -3,6 +3,13 @@
 All notable changes to `tam-grid` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2027-01-01
+
+### Changed
+- The two-key commands start with `,` instead of `g`: `,q` quits, `,s` selects
+  every row, `,,` goes to the first row, and so on.
+- `g` opens and closes the help sheet, as in other Tamlinux programs.
+
 ## [1.2.2] - 2026-12-27
 
 ### Changed

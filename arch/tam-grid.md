@@ -87,4 +87,4 @@ This document describes the data structures, memory ownership model, and core al
 - **Clipboard Ring (`src/clipboard.c`)**: `td_clipboard_t` is a 32-slot circular ring buffer (`TD_YANK_RING_CAP = 32`), each entry owning a `td_arena_t` for copied cell/row values.
 - **Double-Buffered Terminal Renderer & Input (`src/term.c`, `src/input.c`, `src/tam-grid.c`)**:
   - `td_term_t` maintains `front` and `back` arrays of 8-byte `td_cell_t` cells (`codepoint`, `fg`, `bg`, `attr`). `td_term_present()` diffs `back` against `front`, emitting minimal cursor moves and SGR transitions (bracketed by `\x1b[?2026h/l` sync output when supported).
-  - `td_input_feed()` runs a modal prefix FSM (`0` none, `1` `g`, `2` `z`, `3` `gz`) over `td_key_read()` (`poll()` with 25ms `esc_timeout_ms`).
+  - `td_input_feed()` runs a modal prefix FSM (`0` none, `1` `,`, `2` `z`, `3` `,z`) over `td_key_read()` (`poll()` with 25ms `esc_timeout_ms`).

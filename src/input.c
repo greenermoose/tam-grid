@@ -296,10 +296,10 @@ const char *td_input_pending(const td_input_t *in)
     if (!in || in->prefix == 0)
         return "";
     if (in->prefix == 1)
-        return "g";
+        return ",";
     if (in->prefix == 2)
         return "z";
-    return "gz";
+    return ",z";
 }
 
 static td_cmd_t td_input_single(td_key_t key)
@@ -328,6 +328,7 @@ static td_cmd_t td_input_single(td_key_t key)
         return TD_CMD_NONE;
 
     switch (key.ch) {
+    case 'g': /* g means guide */
     case 7: return TD_CMD_SHOW_HELP; /* Ctrl+G */
     case ' ': return TD_CMD_COMMAND_PALETTE;
     case 'h': return TD_CMD_LEFT;
@@ -405,7 +406,7 @@ td_cmd_t td_input_feed(td_input_t *in, td_key_t key)
     }
 
     if (in->prefix == 0) {
-        if (key.kind == TD_KEY_CHAR && key.ch == 'g') {
+        if (key.kind == TD_KEY_CHAR && key.ch == ',') {
             in->prefix = 1;
             return TD_CMD_NONE;
         }
@@ -425,7 +426,7 @@ td_cmd_t td_input_feed(td_input_t *in, td_key_t key)
         case 'j': return TD_CMD_LAST_ROW;
         case 'k': return TD_CMD_FIRST_ROW;
         case 'l': return TD_CMD_LAST_COL;
-        case 'g': return TD_CMD_FIRST_ROW;
+        case ',': return TD_CMD_FIRST_ROW;
         case 'q': return TD_CMD_QUIT_ALL;
         case 's': return TD_CMD_SELECT_ALL;
         case 'u': return TD_CMD_UNSELECT_ALL;

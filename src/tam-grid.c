@@ -167,7 +167,7 @@ static void td_render_mode_bar(td_term_t *t, const td_view_state_t *state)
     int cols = t->cols;
     const char *mode = "NORMAL";
     const char *hints =
-        "hjkl:move  e:edit  s:sel  /:search  U:undo  ^S:save  q:pop  gq:quit";
+        "hjkl:move  e:edit  s:sel  /:search  U:undo  ^S:save  g:help  q:pop  ,q:quit";
     const char *pending = state && state->pending ? state->pending : "";
     char mode_buf[32];
     int modew;
@@ -185,15 +185,15 @@ static void td_render_mode_bar(td_term_t *t, const td_view_state_t *state)
         else
             mode = "PROMPT";
         hints = "Enter:apply  Esc:cancel  ^U:clear  ^W:del-word  Up/Dn:history";
-    } else if (strcmp(pending, "g") == 0) {
-        mode = "PREFIX g";
+    } else if (strcmp(pending, ",") == 0) {
+        mode = "PREFIX ,";
         hints =
-            "q:quit-all  g:top  h/l:ends  e:edit-sel  s/u:sel-all  Esc:cancel";
+            "q:quit-all  ,:top  h/l:ends  e:edit-sel  s/u:sel-all  Esc:cancel";
     } else if (strcmp(pending, "z") == 0) {
         mode = "PREFIX z";
         hints = "d:clear  y/p:cell  a:add-col  +:agg  _:width  Esc:cancel";
-    } else if (strcmp(pending, "gz") == 0) {
-        mode = "PREFIX gz";
+    } else if (strcmp(pending, ",z") == 0) {
+        mode = "PREFIX ,z";
         hints = "d:clear-sel  y:yank-sel-cells  Esc:cancel";
     } else if (pending[0]) {
         snprintf(mode_buf, sizeof(mode_buf), "PREFIX %s", pending);
@@ -1527,44 +1527,44 @@ static void td_usage(FILE *out)
         "\n"
         "Keybindings:\n"
         "  h j k l / arrows      move the cursor\n"
-        "  gh gl gg G            first/last column, first/last row\n"
+        "  ,h ,l ,, G            first/last column, first/last row\n"
         "  Ctrl+F / Ctrl+B       page down / page up\n"
         "  < / >                 previous / next distinct value in column\n"
         "  { / }                 previous / next blank cell in column\n"
         "  H / L                 move column left / right\n"
         "  s u t                 select / unselect / toggle current row\n"
-        "  gs gu gt              select / unselect / toggle all rows\n"
-        "  | \\ g| g\\             select / unselect rows by regex (col / all)\n"
-        "  / ? g/ g? n N         regex search (fwd/bwd, col/all, next/prev)\n"
+        "  ,s ,u ,t              select / unselect / toggle all rows\n"
+        "  | \\ ,| ,\\             select / unselect rows by regex (col / all)\n"
+        "  / ? ,/ ,? n N         regex search (fwd/bwd, col/all, next/prev)\n"
         "  \"                     duplicate selected rows into new sheet\n"
-        "  e / ge                edit cell / set selected cells in column\n"
-        "  zd / gzd              clear cell / clear selected cells\n"
-        "  a / ga / za           add blank row / N rows / blank column\n"
-        "  = / g=                add computed expr column / set selected by expr\n"
+        "  e / ,e                edit cell / set selected cells in column\n"
+        "  zd / ,zd              clear cell / clear selected cells\n"
+        "  a / ,a / za           add blank row / N rows / blank column\n"
+        "  = / ,=                add computed expr column / set selected by expr\n"
         "  : / ;                 split column by delimiter / regex capture groups\n"
-        "  g\" / z\"               duplicate current row / column in-place\n"
-        "  d / gd                delete current row / selected rows (yanks)\n"
-        "  y / gy / zy / gzy     yank row / selected rows / cell / selected cells\n"
+        "  ,\" / z\"               duplicate current row / column in-place\n"
+        "  d / ,d                delete current row / selected rows (yanks)\n"
+        "  y / ,y / zy / ,zy     yank row / selected rows / cell / selected cells\n"
         "  p / P / zp            paste after / before / into cell(s)\n"
         "  U / R                 undo / redo last action on active sheet\n"
         "  D                     open Command Log sheet (cmdlog)\n"
-        "  F / gF / Enter        frequency table (col / keys) / dive into bin\n"
+        "  F / ,F / Enter        frequency table (col / keys) / dive into bin\n"
         "  + / z+                attach persistent / calculate one-off aggregator\n"
         "  I                     open Describe statistical summary sheet\n"
         "  W / M                 pivot by key & cursor col / melt wide table\n"
         "  &                     join top two sheets (inner/outer/full/diff/append/extend)\n"
-        "  [ ] / g[ g]           sort asc / desc (current col / key cols)\n"
+        "  [ ] / ,[ ,]           sort asc / desc (current col / key cols)\n"
         "  !                     pin or unpin the current column as a key\n"
         "  - / gv                hide current column / unhide all columns\n"
-        "  _ / g_ / z_           autosize column / all columns / set width\n"
+        "  _ / ,_ / z_           autosize column / all columns / set width\n"
         "  ^                     rename the current column\n"
         "  # %% $ @ ~ z~          set column type (int, float, currency,\n"
         "                        date, string, any)\n"
-        "  S / gS / C / gC / O   open Sheets, Columns, or Options metasheet\n"
-        "  . / g.                terminal scatter plot / bar chart\n"
+        "  S / ,S / C / ,C / O   open Sheets, Columns, or Options metasheet\n"
+        "  . / ,.                terminal scatter plot / bar chart\n"
         "  Space / Ctrl+H        open command palette / help sheet\n"
         "  Ctrl+S                save sheet atomically to CSV/TSV/JSON/JSONL/.vd\n"
-        "  q / gq                pop sheet / quit tam-grid\n"
+        "  q / ,q                pop sheet / quit tam-grid\n"
         "  Ctrl+L                full redraw\n");
 }
 
@@ -1685,10 +1685,10 @@ static void td_handle_command(td_cmd_t cmd, td_exec_ctx_t *ctx,
         td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_BWD, "?", "");
         return;
     case TD_CMD_SEARCH_ALL_FWD:
-        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_ALL_FWD, "g/", "");
+        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_ALL_FWD, ",/", "");
         return;
     case TD_CMD_SEARCH_ALL_BWD:
-        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_ALL_BWD, "g?", "");
+        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_ALL_BWD, ",?", "");
         return;
     case TD_CMD_EDIT_CELL:
         if (s->nrows == 0 || s->ncols == 0 ||

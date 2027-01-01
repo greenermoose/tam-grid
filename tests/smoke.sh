@@ -14,7 +14,7 @@ case "$ver" in
 esac
 
 help_out="$("$BIN" --help)"
-for pat in "usage: tam-grid " "--json" "--jsonl" "--ini" "--fwf" "--ps" "Space / Ctrl+H" "S / gS / C / gC / O"; do
+for pat in "usage: tam-grid " "--json" "--jsonl" "--ini" "--fwf" "--ps" "Space / Ctrl+H" "S / ,S / C / ,C / O"; do
     case "$help_out" in
         *"$pat"*) ;;
         *) echo "FAIL: --help missing '$pat'" >&2; exit 1 ;;

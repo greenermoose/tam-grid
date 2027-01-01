@@ -44,7 +44,7 @@ static const td_option_meta_t td_opt_table[] = {
     {
         "confirm_quit",
         "false",
-        "Require confirmation before quitting all sheets (gq)"
+        "Require confirmation before quitting all sheets (,q)"
     }
 };
 

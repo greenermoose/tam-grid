@@ -55,39 +55,41 @@ void test_input(void)
 
     td_input_init(&in);
     TD_CHECK_STR(td_input_pending(&in), "");
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
-    TD_CHECK_STR(td_input_pending(&in), "g");
+    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_SHOW_HELP);
+    TD_CHECK_STR(td_input_pending(&in), "");
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
+    TD_CHECK_STR(td_input_pending(&in), ",");
     TD_CHECK_INT(td_input_feed(&in, key_char('h')), TD_CMD_FIRST_COL);
     TD_CHECK_STR(td_input_pending(&in), "");
 
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_FIRST_ROW);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_FIRST_ROW);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('j')), TD_CMD_LAST_ROW);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('k')), TD_CMD_FIRST_ROW);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('l')), TD_CMD_LAST_COL);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('q')), TD_CMD_QUIT_ALL);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('s')), TD_CMD_SELECT_ALL);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('u')), TD_CMD_UNSELECT_ALL);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('t')), TD_CMD_TOGGLE_ALL);
 
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
     TD_CHECK_STR(td_input_pending(&in), "z");
     TD_CHECK_INT(td_input_feed(&in, key_char('h')), TD_CMD_NONE);
     TD_CHECK_STR(td_input_pending(&in), "");
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
-    TD_CHECK_STR(td_input_pending(&in), "gz");
+    TD_CHECK_STR(td_input_pending(&in), ",z");
     TD_CHECK_INT(td_input_feed(&in, key_char('h')), TD_CMD_NONE);
     TD_CHECK_STR(td_input_pending(&in), "");
 
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, (td_key_t){ TD_KEY_ESC, 0 }), TD_CMD_NONE);
     TD_CHECK_STR(td_input_pending(&in), "");
 
@@ -127,9 +129,9 @@ void test_input(void)
     TD_CHECK_INT(td_input_feed(&in, key_char('L')), TD_CMD_MOVE_COL_RIGHT);
     TD_CHECK_INT(td_input_feed(&in, key_char(19)), TD_CMD_SAVE_SHEET);
 
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('_')), TD_CMD_AUTOSIZE_ALL_COLS);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('v')), TD_CMD_UNHIDE_ALL_COLS);
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('_')), TD_CMD_SET_COL_WIDTH);
@@ -222,19 +224,19 @@ void test_input(void)
     TD_CHECK_INT(td_input_feed(&in, key_char('[')), TD_CMD_SORT_ASC);
     TD_CHECK_INT(td_input_feed(&in, key_char(']')), TD_CMD_SORT_DESC);
 
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('|')), TD_CMD_SELECT_ALL_REGEX);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('\\')), TD_CMD_UNSELECT_ALL_REGEX);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('/')), TD_CMD_SEARCH_ALL_FWD);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('?')), TD_CMD_SEARCH_ALL_BWD);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('d')), TD_CMD_DELETE_SELECTED);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('[')), TD_CMD_SORT_KEYS_ASC);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char(']')), TD_CMD_SORT_KEYS_DESC);
 
     td_prompt_start_kind(&p, TD_PROMPT_SELECT_REGEX, "select regex:", "");
@@ -249,9 +251,9 @@ void test_input(void)
     TD_CHECK_INT(td_prompt_kind(&p), TD_PROMPT_SEARCH_FWD);
     td_prompt_start_kind(&p, TD_PROMPT_SEARCH_BWD, "?", "");
     TD_CHECK_INT(td_prompt_kind(&p), TD_PROMPT_SEARCH_BWD);
-    td_prompt_start_kind(&p, TD_PROMPT_SEARCH_ALL_FWD, "g/", "");
+    td_prompt_start_kind(&p, TD_PROMPT_SEARCH_ALL_FWD, ",/", "");
     TD_CHECK_INT(td_prompt_kind(&p), TD_PROMPT_SEARCH_ALL_FWD);
-    td_prompt_start_kind(&p, TD_PROMPT_SEARCH_ALL_BWD, "g?", "");
+    td_prompt_start_kind(&p, TD_PROMPT_SEARCH_ALL_BWD, ",?", "");
     TD_CHECK_INT(td_prompt_kind(&p), TD_PROMPT_SEARCH_ALL_BWD);
     td_prompt_stop(&p);
 
@@ -265,13 +267,13 @@ void test_input(void)
     TD_CHECK_INT(td_input_feed(&in, key_char('R')), TD_CMD_REDO);
     TD_CHECK_INT(td_input_feed(&in, key_char('D')), TD_CMD_SHOW_CMDLOG);
 
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('e')), TD_CMD_EDIT_SELECTED);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('a')), TD_CMD_ADD_ROWS);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('y')), TD_CMD_YANK_SELECTED);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('"')), TD_CMD_DUP_ROW);
 
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
@@ -285,10 +287,10 @@ void test_input(void)
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('"')), TD_CMD_DUP_COL);
 
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('y')), TD_CMD_YANK_SELECTED_CELLS);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('d')), TD_CMD_CLEAR_SELECTED);
 
@@ -344,7 +346,7 @@ void test_input(void)
     TD_CHECK_INT(td_input_feed(&in, key_char('M')), TD_CMD_MELT);
     TD_CHECK_INT(td_input_feed(&in, key_char('+')), TD_CMD_AGGREGATOR);
     TD_CHECK_INT(td_input_feed(&in, key_char('&')), TD_CMD_JOIN);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('F')), TD_CMD_FREQ_KEYS);
     TD_CHECK_INT(td_input_feed(&in, key_char('z')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('+')), TD_CMD_AGGREGATOR_ONE);
@@ -361,7 +363,7 @@ void test_input(void)
     TD_CHECK_INT(td_input_feed(&in, key_char('=')), TD_CMD_ADD_COL_EXPR);
     TD_CHECK_INT(td_input_feed(&in, key_char(':')), TD_CMD_SPLIT_COL_DELIM);
     TD_CHECK_INT(td_input_feed(&in, key_char(';')), TD_CMD_SPLIT_COL_REGEX);
-    TD_CHECK_INT(td_input_feed(&in, key_char('g')), TD_CMD_NONE);
+    TD_CHECK_INT(td_input_feed(&in, key_char(',')), TD_CMD_NONE);
     TD_CHECK_INT(td_input_feed(&in, key_char('=')), TD_CMD_SET_COL_EXPR);
 
     td_prompt_start_kind(&p, TD_PROMPT_ADD_COL_EXPR, "add column expr:", "");
