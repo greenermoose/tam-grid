@@ -5,11 +5,9 @@ A terminal spreadsheet multitool written in C, inspired by VisiData
 exploration and editing with a small runtime footprint and first-class Linux
 virtual console support, without a Python runtime.
 
-v1.1.0: implements Phases 0-6 plus the 1.1.0 performance work (streaming
-JSONL, single-pass describe, CSV row pre-sizing). Full core parity:
-tabular viewer/editor, analytical workflows, embedded C expression
-engine, metasheets, help/command palette, terminal plotting, and
-extended zero-Python format loaders.
+v1.3.0: ported onto the shared libtam-tui terminal interface (NB48),
+adding mouse support, shared prompts/menus/Guide, --binds, live key
+reload, and tam-idol keybinding conformance.
 
 It opens and saves CSV/TSV/JSON/JSONL/.vd files, loads INI, fixed-width
 tables, directories, process tables (--ps), and piped stdin, and supports
@@ -65,9 +63,10 @@ WHAT WORKS TODAY
   (# / % / $ / @ / ~ / z~).
 - Metasheets: Sheets (S / ,S), Columns (C / ,C), Options (O with tam_ini
   persistence via tam_xdg_path), and Directory browsing.
-- Searchable command palette (Space), interactive help sheet (Ctrl+H), and
-  terminal scatter/bar plots (. / ,.) using Unicode Braille with automatic
-  ASCII/block fallback on Linux VTs.
+- Searchable Commands menu (Ctrl+E), shared Guide (g / Ctrl+G) with
+  offline Help page, mouse support (click/dive/right-click/wheel), and
+  terminal scatter/bar plots (. / ,.) using Unicode Braille with
+  automatic ASCII/block fallback on Linux VTs.
 - Atomic CSV/TSV/JSON/JSONL/.vd saving (Ctrl+S) via tam_fs_write_atomic.
 - Typed values, sheet-stack infrastructure, a prompt editor with history,
   and a terminal renderer with Linux console and modern terminal profiles.
@@ -82,21 +81,20 @@ filtering, and sorting.
 BUILD ON LINUX
 
 Tamlinux is not required to build the demo. You need a C17 compiler, POSIX
-development headers and libc, GNU Make, Git, pkg-config, and libtam >= 0.4.0
+development headers and libc, GNU Make, Git, pkg-config, and libtam >= 0.64.1
 (https://github.com/greenermoose/libtam). The tests also need a compiler
 with ASan/UBSan support, such as GCC or Clang. Other operating systems have
 not been verified.
 
-tam-grid uses the core static libtam.a archive. The optional portal,
-display, and session libraries are not needed; neither are D-Bus
-development files, ncurses, or Python.
+tam-grid links static libtam-tui, libtam-actions, libtam-keymap, and
+libtam.a archives. The optional portal, display, and session libraries
+are not needed; neither are D-Bus development files, ncurses, or Python.
 
 From a parent directory containing this checkout, build and install the
 library into a development prefix owned by your user:
 
   git clone https://github.com/greenermoose/libtam.git
-  make -C libtam core
-  make -C libtam install-core PREFIX="$HOME/.local"
+  make -C libtam install install-keymap PREFIX="$HOME/.local"
 
 Then build and test this checkout using that prefix explicitly:
 
@@ -109,7 +107,7 @@ If libtam is already installed where pkg-config can find it, plain make and
 make test work. To expose a custom prefix to pkg-config:
 
   export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-  pkg-config --atleast-version=0.20.7 libtam
+  pkg-config --atleast-version=0.64.1 libtam-tui
   make
 
 Running from the build directory is sufficient. An optional development
@@ -134,13 +132,12 @@ console (TERM=linux) is a design target alongside terminal emulators. The
 demo contains eight built-in rows; no input file is required.
 
   Arrow keys or h / j / k / l   Move between cells
-  Ctrl+F / Ctrl+B               Page down / up
-  ,, / G                        First / last row
-  ,h / ,l                       First / last visible column
+  PageDown Space / PageUp b     Page down / up
+  Home End / ,h ,l / ,, G       First/last column, first/last row
   s / u / t                     Select / unselect / toggle the current row
   | / \                         Select / unselect rows matching a regex in
                                 the current column
-  / / ? / n / N                 Search forward / backward / next / prev match
+  Ctrl+F / / ? / n / N          Search forward / backward / next / prev match
   " / d / ,d                    Duplicate selected / delete row / selected
   e / ,e / zd / ,zd             Edit cell / set selected / clear cell / selected
   a / ,a / za                   Insert blank row / N rows / append blank col
@@ -160,8 +157,8 @@ demo contains eight built-in rows; no input file is required.
   _ / ^ / -                     Autosize / rename / hide the current column
   S / C / O                     Open Sheets / Columns / Options metasheet
   . / ,.                        Terminal scatter plot / bar chart
-  Space / Ctrl+H                Open command palette / help sheet
-  q                             Close the sheet and exit
+  Ctrl+E / g / Ctrl+G           Open Commands menu / Guide
+  q / Ctrl+Q / ,q               Close sheet / quit tam-grid
 
 ./build/tam-grid --help lists further controls. Use Ctrl+S to save the
 current sheet atomically to a .csv or .tsv file.

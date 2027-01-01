@@ -18,484 +18,15 @@
 #include <unistd.h>
 
 #include "agg.h"
+#include "binds.h"
 #include "csv.h"
 #include "formats.h"
-#include "input.h"
 #include "json.h"
 #include "metasheets.h"
 #include "plot.h"
-#include "utf8.h"
+#include "ui.h"
 #include "version.h"
 #include <tam_parse.h>
-#include <tam_tty.h>
-
-static uint32_t td_first_cp(const char *s)
-{
-    const char *p = s;
-    const char *end;
-
-    if (!s || !*s)
-        return '?';
-    end = s + strlen(s);
-    return td_utf8_decode(&p, end);
-}
-
-static void td_draw_separator(td_term_t *t, int row, int col, bool key)
-{
-    const char *glyph = key ? t->glyphs.keysep : t->glyphs.vline;
-
-    td_term_put_cell(t, row, col, td_first_cp(glyph), TD_COLOR_DEFAULT,
-                     TD_COLOR_DEFAULT, TD_ATTR_DIM);
-}
-
-static void td_render_status(td_term_t *t, td_stack_t *stack,
-                             const td_view_state_t *state)
-{
-    int row = t->rows >= 2 ? t->rows - 2 : t->rows - 1;
-    int cols = t->cols;
-    td_sheet_t *s = td_stack_active(stack);
-    char left[256];
-    char right[128];
-    char center[512];
-    int leftw, rightw;
-    int center_x, center_max;
-    uint8_t fg = TD_COLOR_DEFAULT;
-    uint8_t bg = TD_COLOR_DEFAULT;
-    uint8_t attr = TD_ATTR_REV;
-
-    if (row < 0 || cols <= 0)
-        return;
-
-    if (s) {
-        const char *pending = state && state->pending ? state->pending : "";
-
-        if (s->ncols == 0) {
-            snprintf(left, sizeof(left), "[%zu/%zu] %s | r%zu c0",
-                     stack->len, stack->len, s->name,
-                     s->nrows ? s->cursor_row + 1 : (size_t)0);
-        } else {
-            size_t col_idx = s->cursor_col < s->ncols ? s->cursor_col : 0;
-            size_t r1 = s->nrows ? s->cursor_row + 1 : 0;
-            const char *cname = s->cols[col_idx].name
-                                    ? s->cols[col_idx].name
-                                    : "";
-
-            snprintf(left, sizeof(left), "[%zu/%zu] %s | r%zu c%zu:%s",
-                     stack->len, stack->len, s->name, r1, col_idx + 1, cname);
-        }
-
-        if (pending[0])
-            snprintf(right, sizeof(right), "%s | %zu rows (%zu selected)",
-                     pending, s->nrows, s->nselected);
-        else
-            snprintf(right, sizeof(right), "%zu rows (%zu selected)",
-                     s->nrows, s->nselected);
-    } else {
-        snprintf(left, sizeof(left), "[%zu/%zu] tam-grid",
-                 stack->len, stack->len);
-        snprintf(right, sizeof(right), "%s", "");
-    }
-
-    td_term_fill_rect(t, row, 0, 1, cols, ' ', fg, bg, attr);
-    rightw = (int)td_utf8_width(right);
-    if (rightw > cols)
-        rightw = cols;
-    leftw = (int)td_utf8_width(left);
-    {
-        int left_avail = cols - rightw - (rightw > 0 ? 1 : 0);
-
-        if (left_avail > 0 && leftw > 0) {
-            int draw_left = leftw < left_avail ? leftw : left_avail;
-
-            td_term_put_str(t, row, 0, draw_left, left, fg, bg, attr);
-        }
-    }
-    td_term_put_str(t, row, cols - rightw, rightw, right, fg, bg, attr);
-
-    center_x = leftw + 2;
-    center_max = cols - rightw - center_x - 1;
-
-    if (state && state->prompt_active) {
-        if (center_max < 12 && cols - rightw - 1 > 0) {
-            center_x = 0;
-            center_max = cols - rightw - 1;
-            td_term_fill_rect(t, row, 0, 1, center_max, ' ', fg, bg, attr);
-        }
-        if (center_max <= 0)
-            return;
-        const char *label = state->prompt_label ? state->prompt_label : "";
-        const char *text = state->prompt_text ? state->prompt_text : "";
-        int labelw = (int)td_utf8_width(label);
-        int text_x = center_x + labelw + 1;
-        int text_max = center_max - labelw - 1;
-        int cursorw;
-        const char *p;
-        const char *end;
-
-        td_term_put_str(t, row, center_x, labelw, label, fg, bg, attr);
-        if (text_max > 0) {
-            td_term_put_str(t, row, text_x, text_max, text, fg, bg, attr);
-            p = text;
-            end = text + strlen(text);
-            cursorw = 0;
-            while ((size_t)(p - text) < state->prompt_cursor && p < end) {
-                (void)td_utf8_decode(&p, end);
-                cursorw++;
-            }
-            if (text_x + cursorw < center_x + center_max &&
-                text_x + cursorw < cols) {
-                td_cell_t *c = &t->back[(size_t)row * (size_t)t->cols +
-                                        (size_t)(text_x + cursorw)];
-
-                c->attr |= TD_ATTR_UNDERLINE;
-            }
-        }
-        return;
-    }
-
-    if (center_max <= 0)
-        return;
-    if (state && state->message && state->message[0]) {
-        snprintf(center, sizeof(center), "%s", state->message);
-        td_term_put_str(t, row, center_x, center_max, center, fg, bg, attr);
-    }
-}
-
-static void td_render_mode_bar(td_term_t *t, const td_view_state_t *state)
-{
-    int row = t->rows - 1;
-    int cols = t->cols;
-    const char *mode = "NORMAL";
-    const char *hints =
-        "hjkl:move  e:edit  s:sel  /:search  U:undo  ^S:save  g:help  q:pop  ,q:quit";
-    const char *pending = state && state->pending ? state->pending : "";
-    char mode_buf[32];
-    int modew;
-    int x;
-
-    if (row < 1 || cols <= 0)
-        return;
-
-    if (state && state->prompt_active) {
-        const char *lbl = state->prompt_label ? state->prompt_label : "";
-
-        if (strncmp(lbl, "edit", 4) == 0 ||
-            strncmp(lbl, "set selected", 12) == 0)
-            mode = "EDIT";
-        else
-            mode = "PROMPT";
-        hints = "Enter:apply  Esc:cancel  ^U:clear  ^W:del-word  Up/Dn:history";
-    } else if (strcmp(pending, ",") == 0) {
-        mode = "PREFIX ,";
-        hints =
-            "q:quit-all  ,:top  h/l:ends  e:edit-sel  s/u:sel-all  Esc:cancel";
-    } else if (strcmp(pending, "z") == 0) {
-        mode = "PREFIX z";
-        hints = "d:clear  y/p:cell  a:add-col  +:agg  _:width  Esc:cancel";
-    } else if (strcmp(pending, ",z") == 0) {
-        mode = "PREFIX ,z";
-        hints = "d:clear-sel  y:yank-sel-cells  Esc:cancel";
-    } else if (pending[0]) {
-        snprintf(mode_buf, sizeof(mode_buf), "PREFIX %s", pending);
-        mode = mode_buf;
-        hints = "Esc:cancel";
-    }
-
-    td_term_fill_rect(t, row, 0, 1, cols, ' ', TD_COLOR_DEFAULT,
-                      TD_COLOR_DEFAULT, TD_ATTR_NONE);
-    modew = (int)td_utf8_width(mode);
-    if (modew > cols)
-        modew = cols;
-    td_term_put_str(t, row, 0, modew, mode, TD_COLOR_DEFAULT,
-                    TD_COLOR_DEFAULT, TD_ATTR_BOLD);
-    x = modew;
-    if (x + 3 < cols) {
-        td_term_put_str(t, row, x, 3, " | ", TD_COLOR_DEFAULT,
-                        TD_COLOR_DEFAULT, TD_ATTR_DIM);
-        x += 3;
-        td_term_put_str(t, row, x, cols - x, hints, TD_COLOR_DEFAULT,
-                        TD_COLOR_DEFAULT, TD_ATTR_DIM);
-    }
-}
-
-static void td_render_footer(td_term_t *t, const td_sheet_t *s, int start_row,
-                             int footer_rows)
-{
-    for (int f = 0; f < footer_rows; f++) {
-        int y = start_row + f;
-        int bx = 0;
-
-        for (size_t pass = 0; pass < 2; pass++) {
-            size_t start = pass == 0 ? 0 : s->left_col;
-
-            for (size_t c = start; c < s->ncols && bx < t->cols; c++) {
-                const td_col_t *col = &s->cols[c];
-                int width;
-                char text[512];
-                int pad = 0;
-
-                if (pass == 0 && !col->is_key)
-                    continue;
-                if (pass == 1 && col->is_key)
-                    continue;
-                width = td_sheet_col_width(s, c);
-                if (width <= 0)
-                    continue;
-
-                if (f < (int)col->naggs) {
-                    td_agg_kind_t ak = (td_agg_kind_t)col->aggs[f];
-                    td_type_t rt = td_agg_result_type(ak, col->type);
-                    td_val_t v = col->agg_vals[f];
-                    char vbuf[256];
-
-                    if (v.type == TD_TYPE_NULL)
-                        snprintf(vbuf, sizeof(vbuf), "-");
-                    else
-                        (void)td_val_format(v, rt, vbuf, sizeof(vbuf));
-                    snprintf(text, sizeof(text), "%s=%s",
-                             td_agg_name(ak), vbuf);
-                    if (td_type_is_numeric(rt) || ak == TD_AGG_COUNT ||
-                        ak == TD_AGG_DISTINCT || ak == TD_AGG_NULLS) {
-                        int tw = (int)td_utf8_width(text);
-
-                        if (tw < width)
-                            pad = width - tw;
-                    }
-                    td_term_put_str(t, y, bx + pad, width - pad, text,
-                                    TD_COLOR_DEFAULT, TD_COLOR_DEFAULT,
-                                    TD_ATTR_BOLD);
-                }
-                bx += width;
-                if (bx < t->cols) {
-                    td_draw_separator(t, y, bx, col->is_key);
-                    bx++;
-                }
-            }
-        }
-    }
-}
-
-static bool td_str_contains_ci(const char *hay, const char *needle)
-{
-    size_t nlen;
-
-    if (!needle || !needle[0])
-        return true;
-    if (!hay)
-        return false;
-    nlen = strlen(needle);
-    for (const char *p = hay; *p; p++) {
-        size_t i = 0;
-
-        while (i < nlen && p[i] &&
-               tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) {
-            i++;
-        }
-        if (i == nlen)
-            return true;
-    }
-    return false;
-}
-
-static size_t td_palette_collect(const char *query, size_t *out, size_t max_out)
-{
-    size_t total = td_cmd_count();
-    size_t count = 0;
-
-    for (size_t i = 0; i < total && count < max_out; i++) {
-        const td_cmd_meta_t *m = td_cmd_at(i);
-
-        if (!m || m->cmd == TD_CMD_COMMAND_PALETTE)
-            continue;
-        if (td_str_contains_ci(m->longname, query) ||
-            td_str_contains_ci(m->keystrokes, query) ||
-            td_str_contains_ci(m->description, query)) {
-            out[count++] = i;
-        }
-    }
-    return count;
-}
-
-static void td_render_palette(td_term_t *t, const td_view_state_t *state)
-{
-    size_t idxs[8];
-    size_t n;
-    int top_row;
-
-    if (!t || !state || !state->palette_active || t->rows < 5)
-        return;
-    n = td_palette_collect(state->prompt_text, idxs,
-                           (size_t)(t->rows - 3 < 8 ? t->rows - 3 : 8));
-    if (n == 0)
-        return;
-    top_row = t->rows - 2 - (int)n;
-    for (size_t i = 0; i < n; i++) {
-        const td_cmd_meta_t *m = td_cmd_at(idxs[i]);
-        char line[256];
-        bool sel = (i == state->palette_sel);
-        uint8_t attr = sel ? TD_ATTR_REV | TD_ATTR_BOLD : TD_ATTR_NONE;
-
-        snprintf(line, sizeof(line), " %-8s %-20s %s",
-                 m->keystrokes ? m->keystrokes : "",
-                 m->longname ? m->longname : "",
-                 m->description ? m->description : "");
-        td_term_fill_rect(t, top_row + (int)i, 0, 1, t->cols, ' ',
-                          TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, attr);
-        td_term_put_str(t, top_row + (int)i, 0, t->cols, line,
-                        TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, attr);
-    }
-}
-
-void td_view_render(td_term_t *t, td_stack_t *stack,
-                    const td_view_state_t *state)
-{
-    td_sheet_t *s = td_stack_active(stack);
-    int header_row = 0;
-    int footer_rows;
-    int body_rows;
-    int x;
-
-    if (!t || !t->back)
-        return;
-
-    td_term_clear_back(t);
-    td_render_status(t, stack, state);
-    td_render_mode_bar(t, state);
-    if (!s || t->rows < 3) {
-        td_render_palette(t, state);
-        return;
-    }
-
-    if (s->kind == TD_SHEET_PLOT) {
-        td_plot_render(t, s, state, state ? state->braille_plot : true);
-        td_render_palette(t, state);
-        return;
-    }
-
-    td_sheet_refresh_col_aggs(s);
-    footer_rows = td_sheet_footer_rows(s, t->rows);
-    body_rows = t->rows - 3 - footer_rows;
-    if (body_rows < 0)
-        body_rows = 0;
-    x = 0;
-
-    /* Header: pinned key columns first, then regular columns from left_col. */
-    for (size_t pass = 0; pass < 2; pass++) {
-        size_t start = pass == 0 ? 0 : s->left_col;
-        size_t end = s->ncols;
-
-        for (size_t c = start; c < end && x < t->cols; c++) {
-            td_col_t *col = &s->cols[c];
-            int width;
-            char header[256];
-            uint8_t attr;
-
-            if (pass == 0 && !col->is_key)
-                continue;
-            if (pass == 1 && col->is_key)
-                continue;
-            width = td_sheet_col_width(s, c);
-            if (width <= 0)
-                continue;
-
-            attr = TD_ATTR_BOLD;
-            if (c == s->cursor_col)
-                attr |= TD_ATTR_REV;
-            td_sheet_header(header, sizeof(header), col);
-            td_term_put_str(t, header_row, x, width, header,
-                            TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, attr);
-            x += width;
-            if (x < t->cols) {
-                td_draw_separator(t, header_row, x, col->is_key);
-                x++;
-            }
-        }
-    }
-    if (x < t->cols) {
-        uint32_t hline = td_first_cp(t->glyphs.hline);
-
-        td_term_fill_rect(t, header_row, x, 1, t->cols - x, hline,
-                          TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
-    }
-
-    /* Body rows. */
-    for (int i = 0; i < body_rows; i++) {
-        size_t vr = s->top_row + (size_t)i;
-        size_t physical;
-        int bx = 0;
-        bool selected;
-
-        if (vr >= s->nrows)
-            break;
-        physical = s->row_order[vr];
-        selected = td_sheet_is_selected(s, physical);
-
-        for (size_t pass = 0; pass < 2; pass++) {
-            size_t start = pass == 0 ? 0 : s->left_col;
-
-            for (size_t c = start; c < s->ncols && bx < t->cols; c++) {
-                td_col_t *col = &s->cols[c];
-                int width;
-                char value[512];
-                uint8_t fg = TD_COLOR_DEFAULT;
-                uint8_t bg = TD_COLOR_DEFAULT;
-                uint8_t attr = TD_ATTR_NONE;
-
-                if (pass == 0 && !col->is_key)
-                    continue;
-                if (pass == 1 && col->is_key)
-                    continue;
-                width = td_sheet_col_width(s, c);
-                if (width <= 0)
-                    continue;
-
-                td_val_t cell = col->cells[physical];
-                bool is_num_col = col->type == TD_TYPE_INT ||
-                                  col->type == TD_TYPE_FLOAT ||
-                                  col->type == TD_TYPE_CURRENCY;
-                int pad = 0;
-
-                if (cell.type == TD_TYPE_ANY && col->type != TD_TYPE_ANY)
-                    cell = td_val_parse(td_val_as_slice(cell), col->type);
-                td_val_format(cell, col->type, value, sizeof(value));
-
-                if (selected) {
-                    fg = 15;
-                    bg = 4;
-                } else if (cell.type == TD_TYPE_ERR) {
-                    fg = 1;
-                    attr |= TD_ATTR_BOLD;
-                }
-                if (vr == s->cursor_row)
-                    attr |= TD_ATTR_BOLD;
-                if (vr == s->cursor_row && c == s->cursor_col)
-                    attr |= TD_ATTR_REV;
-
-                if (selected || (vr == s->cursor_row && c == s->cursor_col))
-                    td_term_fill_rect(t, header_row + 1 + i, bx, 1, width,
-                                      ' ', fg, bg, attr);
-
-                if (is_num_col && cell.type != TD_TYPE_ERR) {
-                    int vw = (int)td_utf8_width(value);
-
-                    if (vw < width)
-                        pad = width - vw;
-                }
-                td_term_put_str(t, header_row + 1 + i, bx + pad, width - pad,
-                                value, fg, bg, attr);
-                bx += width;
-                if (bx < t->cols) {
-                    td_draw_separator(t, header_row + 1 + i, bx, col->is_key);
-                    bx++;
-                }
-            }
-        }
-    }
-
-    if (footer_rows > 0)
-        td_render_footer(t, s, t->rows - 2 - footer_rows, footer_rows);
-    td_render_palette(t, state);
-}
 
 td_sheet_t *td_demo_sheet(void)
 {
@@ -606,6 +137,8 @@ static bool td_exec_fail(td_exec_ctx_t *ctx, char *err, size_t err_cap,
         snprintf(err, err_cap, "%s", buf);
     if (ctx && ctx->msg && ctx->msg_cap > 0)
         snprintf(ctx->msg, ctx->msg_cap, "%s", buf);
+    if (ctx && ctx->msg_err)
+        *ctx->msg_err = true;
     return false;
 }
 
@@ -650,9 +183,9 @@ bool td_exec_action(td_cmd_t cmd, const char *input_arg, td_exec_ctx_t *ctx,
 
     orig_row = s->cursor_row;
     orig_col = s->cursor_col;
-    footer_rows = td_sheet_footer_rows(s, ctx->term ? ctx->term->rows : 24);
-    body_rows = (ctx->term && ctx->term->rows > 3 + footer_rows)
-                    ? (ctx->term->rows - 3 - footer_rows)
+    footer_rows = td_sheet_footer_rows(s, ctx->term_rows > 0 ? ctx->term_rows : 24);
+    body_rows = (ctx->term_rows > 3 + footer_rows)
+                    ? (ctx->term_rows - 3 - footer_rows)
                     : 21;
     if (body_rows < 1)
         body_rows = 1;
@@ -1488,8 +1021,6 @@ bool td_exec_action(td_cmd_t cmd, const char *input_arg, td_exec_ctx_t *ctx,
         break;
     }
     case TD_CMD_REDRAW:
-        if (ctx->term)
-            ctx->term->force_full = true;
         return true;
     }
 
@@ -1520,6 +1051,7 @@ static void td_usage(FILE *out)
         "  -p, --play FILE       replay commands from a .vd / .tsv script\n"
         "  -b, --batch           exit after -p replay without opening the TUI\n"
         "      --demo            open the built-in sample sheet\n"
+        "      --binds           print the keys in effect, tab-separated\n"
         "  -v, --version         print version information\n"
         "  -h, --help            show this help\n"
         "\n"
@@ -1527,15 +1059,15 @@ static void td_usage(FILE *out)
         "\n"
         "Keybindings:\n"
         "  h j k l / arrows      move the cursor\n"
-        "  ,h ,l ,, G            first/last column, first/last row\n"
-        "  Ctrl+F / Ctrl+B       page down / page up\n"
+        "  Home End / ,h ,l ,, G first/last column, first/last row\n"
+        "  PageDown Space / PageUp b  page down / page up\n"
         "  < / >                 previous / next distinct value in column\n"
         "  { / }                 previous / next blank cell in column\n"
         "  H / L                 move column left / right\n"
         "  s u t                 select / unselect / toggle current row\n"
         "  ,s ,u ,t              select / unselect / toggle all rows\n"
         "  | \\ ,| ,\\             select / unselect rows by regex (col / all)\n"
-        "  / ? ,/ ,? n N         regex search (fwd/bwd, col/all, next/prev)\n"
+        "  Ctrl+F / ? ,/ ,? n N  regex search (fwd/bwd, col/all, next/prev)\n"
         "  \"                     duplicate selected rows into new sheet\n"
         "  e / ,e                edit cell / set selected cells in column\n"
         "  zd / ,zd              clear cell / clear selected cells\n"
@@ -1555,28 +1087,17 @@ static void td_usage(FILE *out)
         "  &                     join top two sheets (inner/outer/full/diff/append/extend)\n"
         "  [ ] / ,[ ,]           sort asc / desc (current col / key cols)\n"
         "  !                     pin or unpin the current column as a key\n"
-        "  - / gv                hide current column / unhide all columns\n"
+        "  - / ,v                hide current column / unhide all columns\n"
         "  _ / ,_ / z_           autosize column / all columns / set width\n"
         "  ^                     rename the current column\n"
         "  # %% $ @ ~ z~          set column type (int, float, currency,\n"
         "                        date, string, any)\n"
         "  S / ,S / C / ,C / O   open Sheets, Columns, or Options metasheet\n"
         "  . / ,.                terminal scatter plot / bar chart\n"
-        "  Space / Ctrl+H        open command palette / help sheet\n"
+        "  Ctrl+E / g / Ctrl+G   open Commands menu / Guide\n"
         "  Ctrl+S                save sheet atomically to CSV/TSV/JSON/JSONL/.vd\n"
-        "  q / ,q                pop sheet / quit tam-grid\n"
-        "  Ctrl+L                full redraw\n");
-}
-
-static const char *td_locale(void)
-{
-    const char *s = getenv("LC_ALL");
-
-    if (!s || !*s)
-        s = getenv("LC_CTYPE");
-    if (!s || !*s)
-        s = getenv("LANG");
-    return s;
+        "  q / Ctrl+Q / ,q       close sheet / quit tam-grid\n"
+        "  Ctrl+L / Ctrl+P       full redraw / pause\n");
 }
 
 static bool td_parse_delimiter_arg(const char *arg, char *out)
@@ -1594,271 +1115,6 @@ static bool td_parse_delimiter_arg(const char *arg, char *out)
     return false;
 }
 
-static void td_start_edit_cell_prompt(td_prompt_t *prompt, const td_sheet_t *s)
-{
-    char stack_buf[512];
-    td_val_t v;
-    td_type_t type;
-    size_t n;
-
-    if (!s || s->nrows == 0 || s->ncols == 0 ||
-        s->cursor_row >= s->nrows || s->cursor_col >= s->ncols)
-        return;
-
-    v = td_sheet_get_cell(s, s->row_order[s->cursor_row], s->cursor_col);
-    type = s->cols[s->cursor_col].type;
-    n = td_val_format(v, type, stack_buf, sizeof(stack_buf));
-    if (n < sizeof(stack_buf)) {
-        td_prompt_start_kind(prompt, TD_PROMPT_EDIT_CELL, "edit cell:",
-                             stack_buf);
-        return;
-    }
-
-    char *dyn = malloc(n + 1);
-
-    if (!dyn) {
-        td_prompt_start_kind(prompt, TD_PROMPT_EDIT_CELL, "edit cell:", "");
-        return;
-    }
-    (void)td_val_format(v, type, dyn, n + 1);
-    td_prompt_start_kind(prompt, TD_PROMPT_EDIT_CELL, "edit cell:", dyn);
-    free(dyn);
-}
-
-static void td_handle_command(td_cmd_t cmd, td_exec_ctx_t *ctx,
-                              td_prompt_t *prompt)
-{
-    td_sheet_t *s = td_stack_active(ctx->stack);
-
-    if (!s)
-        return;
-
-    switch (cmd) {
-    case TD_CMD_NONE:
-        return;
-    case TD_CMD_SET_COL_WIDTH: {
-        char wbuf[32];
-
-        if (s->ncols == 0 || s->cursor_col >= s->ncols)
-            return;
-        snprintf(wbuf, sizeof(wbuf), "%d",
-                 td_sheet_col_width(s, s->cursor_col));
-        td_prompt_start_kind(prompt, TD_PROMPT_COL_WIDTH, "column width:",
-                             wbuf);
-        return;
-    }
-    case TD_CMD_RENAME_COL:
-        if (s->ncols == 0 || s->cursor_col >= s->ncols)
-            return;
-        td_prompt_start_kind(prompt, TD_PROMPT_RENAME_COL, "rename column:",
-                             s->cols[s->cursor_col].name);
-        return;
-    case TD_CMD_SAVE_SHEET: {
-        const char *def = (s->source_path && s->source_path[0] &&
-                           strcmp(s->source_path, "(built-in)") != 0)
-                              ? s->source_path
-                              : "output.csv";
-
-        td_prompt_start_kind(prompt, TD_PROMPT_SAVE_SHEET, "save to:", def);
-        return;
-    }
-    case TD_CMD_SELECT_REGEX:
-        td_prompt_start_kind(prompt, TD_PROMPT_SELECT_REGEX,
-                             "select regex:", "");
-        return;
-    case TD_CMD_UNSELECT_REGEX:
-        td_prompt_start_kind(prompt, TD_PROMPT_UNSELECT_REGEX,
-                             "unselect regex:", "");
-        return;
-    case TD_CMD_SELECT_ALL_REGEX:
-        td_prompt_start_kind(prompt, TD_PROMPT_SELECT_ALL_REGEX,
-                             "select all regex:", "");
-        return;
-    case TD_CMD_UNSELECT_ALL_REGEX:
-        td_prompt_start_kind(prompt, TD_PROMPT_UNSELECT_ALL_REGEX,
-                             "unselect all regex:", "");
-        return;
-    case TD_CMD_SEARCH_FWD:
-        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_FWD, "/", "");
-        return;
-    case TD_CMD_SEARCH_BWD:
-        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_BWD, "?", "");
-        return;
-    case TD_CMD_SEARCH_ALL_FWD:
-        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_ALL_FWD, ",/", "");
-        return;
-    case TD_CMD_SEARCH_ALL_BWD:
-        td_prompt_start_kind(prompt, TD_PROMPT_SEARCH_ALL_BWD, ",?", "");
-        return;
-    case TD_CMD_EDIT_CELL:
-        if (s->nrows == 0 || s->ncols == 0 ||
-            s->cursor_row >= s->nrows || s->cursor_col >= s->ncols) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no cell to edit");
-            return;
-        }
-        td_start_edit_cell_prompt(prompt, s);
-        return;
-    case TD_CMD_EDIT_SELECTED:
-        if (s->nselected == 0) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no rows selected");
-            return;
-        }
-        if (s->ncols == 0 || s->cursor_col >= s->ncols)
-            return;
-        td_prompt_start_kind(prompt, TD_PROMPT_EDIT_SELECTED,
-                             "set selected to:", "");
-        return;
-    case TD_CMD_ADD_ROWS:
-        td_prompt_start_kind(prompt, TD_PROMPT_ADD_ROWS, "add rows:", "1");
-        return;
-    case TD_CMD_AGGREGATOR:
-        if (s->ncols == 0 || s->cursor_col >= s->ncols) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no column");
-            return;
-        }
-        td_prompt_start_kind(prompt, TD_PROMPT_AGGREGATOR,
-                             "add aggregator:", "");
-        return;
-    case TD_CMD_AGGREGATOR_ONE:
-        if (s->ncols == 0 || s->cursor_col >= s->ncols) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no column");
-            return;
-        }
-        td_prompt_start_kind(prompt, TD_PROMPT_AGGREGATOR_ONE,
-                             "calc aggregator:", "");
-        return;
-    case TD_CMD_JOIN:
-        if (ctx->stack->len < 2) {
-            td_set_message(ctx->msg, ctx->msg_cap,
-                           "need at least 2 sheets on stack to join");
-            return;
-        }
-        td_prompt_start_kind(prompt, TD_PROMPT_JOIN,
-                             "join (inner/outer/full/diff/append/extend):",
-                             "inner");
-        return;
-    case TD_CMD_ADD_COL_EXPR:
-        td_prompt_start_kind(prompt, TD_PROMPT_ADD_COL_EXPR,
-                             "add column expr:", "");
-        return;
-    case TD_CMD_SET_COL_EXPR:
-        if (s->nselected == 0) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no rows selected");
-            return;
-        }
-        if (s->ncols == 0 || s->cursor_col >= s->ncols) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no column");
-            return;
-        }
-        td_prompt_start_kind(prompt, TD_PROMPT_SET_COL_EXPR,
-                             "set selected expr:", "");
-        return;
-    case TD_CMD_SPLIT_COL_DELIM:
-        if (s->ncols == 0 || s->cursor_col >= s->ncols) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no column");
-            return;
-        }
-        td_prompt_start_kind(prompt, TD_PROMPT_SPLIT_COL_DELIM,
-                             "split delimiter:", "");
-        return;
-    case TD_CMD_SPLIT_COL_REGEX:
-        if (s->ncols == 0 || s->cursor_col >= s->ncols) {
-            td_set_message(ctx->msg, ctx->msg_cap, "no column");
-            return;
-        }
-        td_prompt_start_kind(prompt, TD_PROMPT_SPLIT_COL_REGEX,
-                             "capture regex:", "");
-        return;
-    case TD_CMD_COMMAND_PALETTE:
-        td_prompt_start_kind(prompt, TD_PROMPT_PALETTE,
-                             "command:", "");
-        return;
-    default:
-        (void)td_exec_action(cmd, NULL, ctx, NULL, 0);
-        return;
-    }
-}
-
-static td_cmd_t td_prompt_to_cmd(td_prompt_kind_t kind)
-{
-    switch (kind) {
-    case TD_PROMPT_RENAME_COL:         return TD_CMD_RENAME_COL;
-    case TD_PROMPT_COL_WIDTH:          return TD_CMD_SET_COL_WIDTH;
-    case TD_PROMPT_SAVE_SHEET:         return TD_CMD_SAVE_SHEET;
-    case TD_PROMPT_SELECT_REGEX:       return TD_CMD_SELECT_REGEX;
-    case TD_PROMPT_UNSELECT_REGEX:     return TD_CMD_UNSELECT_REGEX;
-    case TD_PROMPT_SELECT_ALL_REGEX:   return TD_CMD_SELECT_ALL_REGEX;
-    case TD_PROMPT_UNSELECT_ALL_REGEX: return TD_CMD_UNSELECT_ALL_REGEX;
-    case TD_PROMPT_SEARCH_FWD:         return TD_CMD_SEARCH_FWD;
-    case TD_PROMPT_SEARCH_BWD:         return TD_CMD_SEARCH_BWD;
-    case TD_PROMPT_SEARCH_ALL_FWD:     return TD_CMD_SEARCH_ALL_FWD;
-    case TD_PROMPT_SEARCH_ALL_BWD:     return TD_CMD_SEARCH_ALL_BWD;
-    case TD_PROMPT_EDIT_CELL:          return TD_CMD_EDIT_CELL;
-    case TD_PROMPT_EDIT_SELECTED:      return TD_CMD_EDIT_SELECTED;
-    case TD_PROMPT_ADD_ROWS:           return TD_CMD_ADD_ROWS;
-    case TD_PROMPT_AGGREGATOR:         return TD_CMD_AGGREGATOR;
-    case TD_PROMPT_AGGREGATOR_ONE:     return TD_CMD_AGGREGATOR_ONE;
-    case TD_PROMPT_JOIN:               return TD_CMD_JOIN;
-    case TD_PROMPT_ADD_COL_EXPR:       return TD_CMD_ADD_COL_EXPR;
-    case TD_PROMPT_SET_COL_EXPR:       return TD_CMD_SET_COL_EXPR;
-    case TD_PROMPT_SPLIT_COL_DELIM:    return TD_CMD_SPLIT_COL_DELIM;
-    case TD_PROMPT_SPLIT_COL_REGEX:    return TD_CMD_SPLIT_COL_REGEX;
-    default:                           return TD_CMD_NONE;
-    }
-}
-
-static void td_handle_prompt_result(td_prompt_result_t pr, td_prompt_t *prompt,
-                                    td_exec_ctx_t *ctx)
-{
-    td_prompt_kind_t kind = td_prompt_kind(prompt);
-
-    if (pr == TD_PROMPT_ACCEPT) {
-        const char *text = td_prompt_text(prompt);
-        td_cmd_t cmd = td_prompt_to_cmd(kind);
-
-        if (cmd != TD_CMD_NONE)
-            (void)td_exec_action(cmd, text, ctx, NULL, 0);
-        td_prompt_stop(prompt);
-    } else if (pr == TD_PROMPT_CANCEL) {
-        const char *what = "cancelled";
-
-        if (kind == TD_PROMPT_RENAME_COL)
-            what = "rename cancelled";
-        else if (kind == TD_PROMPT_COL_WIDTH)
-            what = "width cancelled";
-        else if (kind == TD_PROMPT_SAVE_SHEET)
-            what = "save cancelled";
-        else if (kind == TD_PROMPT_SEARCH_FWD ||
-                 kind == TD_PROMPT_SEARCH_BWD ||
-                 kind == TD_PROMPT_SEARCH_ALL_FWD ||
-                 kind == TD_PROMPT_SEARCH_ALL_BWD)
-            what = "search cancelled";
-        else if (kind == TD_PROMPT_SELECT_REGEX ||
-                 kind == TD_PROMPT_UNSELECT_REGEX ||
-                 kind == TD_PROMPT_SELECT_ALL_REGEX ||
-                 kind == TD_PROMPT_UNSELECT_ALL_REGEX)
-            what = "selection cancelled";
-        else if (kind == TD_PROMPT_EDIT_CELL ||
-                 kind == TD_PROMPT_EDIT_SELECTED)
-            what = "edit cancelled";
-        else if (kind == TD_PROMPT_ADD_ROWS)
-            what = "add rows cancelled";
-        else if (kind == TD_PROMPT_AGGREGATOR ||
-                 kind == TD_PROMPT_AGGREGATOR_ONE)
-            what = "aggregator cancelled";
-        else if (kind == TD_PROMPT_JOIN)
-            what = "join cancelled";
-        else if (kind == TD_PROMPT_ADD_COL_EXPR ||
-                 kind == TD_PROMPT_SET_COL_EXPR)
-            what = "expr cancelled";
-        else if (kind == TD_PROMPT_SPLIT_COL_DELIM ||
-                 kind == TD_PROMPT_SPLIT_COL_REGEX)
-            what = "split cancelled";
-        td_prompt_stop(prompt);
-        td_set_message(ctx->msg, ctx->msg_cap, "%s", what);
-    }
-}
-
 static bool td_replay_exec_cb(td_cmd_t cmd, const char *input, void *ctx,
                               char *err, size_t err_cap)
 {
@@ -1872,11 +1128,6 @@ static void td_cleanup_early(const char **files, td_options_t *opts,
     td_options_free(opts);
     td_clipboard_free(clip);
     td_cmdlog_free(cmdlog);
-}
-
-static bool take_guide(void *data)
-{
-    return tam_tty_guide_take(data);
 }
 
 int main(int argc, char **argv)
@@ -1895,17 +1146,12 @@ int main(int argc, char **argv)
     td_stack_t stack = { 0 };
     td_clipboard_t clip;
     td_cmdlog_t cmdlog;
-    td_term_t term;
-    td_key_reader_t reader;
-    td_input_t input;
-    td_prompt_t prompt;
-    td_view_state_t view;
     td_exec_ctx_t exec_ctx;
     char msg[512] = "";
     char err[256] = "";
+    bool msg_err = false;
     bool quit = false;
     int rc = 0;
-    size_t palette_sel = 0;
 
     td_csv_opts_default(&csv_opts);
     td_options_init(&opts);
@@ -1940,6 +1186,23 @@ int main(int argc, char **argv)
                 td_usage(stdout);
                 td_cleanup_early(files, &opts, &clip, &cmdlog);
                 return 0;
+            }
+            if (strcmp(arg, "--binds") == 0) {
+                char berr[160] = "";
+                tam_tui_actions_t *actions = td_actions_new(true, berr,
+                                                            sizeof(berr));
+                int brc = 1;
+
+                if (actions) {
+                    brc = (td_binds_print(actions, stdout) == 0 &&
+                           fflush(stdout) == 0) ? 0 : 1;
+                    tam_tui_actions_free(actions);
+                } else {
+                    fprintf(stderr, "tam-grid: %s\n",
+                            berr[0] ? berr : "cannot load bindings");
+                }
+                td_cleanup_early(files, &opts, &clip, &cmdlog);
+                return brc;
             }
             if (strcmp(arg, "--demo") == 0) {
                 demo = true;
@@ -2128,11 +1391,12 @@ int main(int argc, char **argv)
     exec_ctx.stack = &stack;
     exec_ctx.clip = &clip;
     exec_ctx.cmdlog = opts.record_cmdlog ? &cmdlog : NULL;
-    exec_ctx.term = NULL;
     exec_ctx.opts = &opts;
     exec_ctx.csv_opts = &csv_opts;
+    exec_ctx.term_rows = 24;
     exec_ctx.msg = msg;
     exec_ctx.msg_cap = sizeof(msg);
+    exec_ctx.msg_err = &msg_err;
     exec_ctx.quit = &quit;
 
     if (play_path) {
@@ -2156,134 +1420,9 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (td_term_open(&term, getenv("TERM"), td_locale()) != 0) {
-        fprintf(stderr, "tam-grid: cannot open controlling terminal\n");
-        td_stack_free(&stack);
-        td_options_free(&opts);
-        td_clipboard_free(&clip);
-        td_cmdlog_free(&cmdlog);
-        return 1;
-    }
-    exec_ctx.term = &term;
+    rc = td_ui_run(&stack, &clip, opts.record_cmdlog ? &cmdlog : NULL, &opts,
+                   &csv_opts);
 
-    td_key_reader_fd(&reader, term.fd_in);
-    tam_tty_t guide_tty;
-    bool guide_open = tam_tty_open(&guide_tty, term.fd_in, term.fd_in) == 0;
-    if (guide_open && (reader.guide_fd = tam_tty_guide_watch(&guide_tty)) >= 0) {
-        reader.guide_take = take_guide;
-        reader.guide_data = &guide_tty;
-    }
-    td_input_init(&input);
-    td_prompt_init(&prompt);
-    memset(&view, 0, sizeof(view));
-
-    while (!quit) {
-        td_sheet_t *active = td_stack_active(&stack);
-        int footer_rows = td_sheet_footer_rows(active, term.rows);
-        int body_rows = term.rows - 3 - footer_rows;
-
-        if (body_rows < 1)
-            body_rows = 1;
-        if (active)
-            td_sheet_ensure_cursor_visible(active, body_rows, term.cols);
-
-        view.message = msg;
-        view.pending = td_input_pending(&input);
-        view.prompt_active = prompt.active;
-        view.prompt_label = td_prompt_label(&prompt);
-        view.prompt_text = td_prompt_text(&prompt);
-        view.prompt_cursor = td_prompt_cursor(&prompt);
-        view.palette_active = prompt.active &&
-                              td_prompt_kind(&prompt) == TD_PROMPT_PALETTE;
-        view.palette_sel = palette_sel;
-        view.braille_plot = opts.braille_plot;
-        td_view_render(&term, &stack, &view);
-        td_term_present(&term);
-        msg[0] = '\0';
-
-        td_key_t key = td_key_read(&reader);
-        if (reader.eof)
-            quit = true;
-
-        for (;;) {
-            td_term_event_t ev = td_term_next_event(&term);
-
-            if (ev == TD_TERM_EVENT_NONE)
-                break;
-            if (ev == TD_TERM_EVENT_QUIT)
-                quit = true;
-            else if (ev == TD_TERM_EVENT_SUSPEND)
-                (void)raise(SIGSTOP);
-            else if (ev == TD_TERM_EVENT_RESIZE ||
-                     ev == TD_TERM_EVENT_CONTINUE)
-                term.force_full = true;
-        }
-        if (quit)
-            break;
-        if (!term.raw_active) {
-            td_term_resume(&term);
-            term.force_full = true;
-        }
-        if (key.kind == TD_KEY_NONE)
-            continue;
-
-        if (prompt.active) {
-            if (td_prompt_kind(&prompt) == TD_PROMPT_PALETTE) {
-                size_t idxs[8];
-                size_t n = td_palette_collect(td_prompt_text(&prompt), idxs, 8);
-
-                if (key.kind == TD_KEY_DOWN || key.kind == TD_KEY_TAB) {
-                    if (n > 0)
-                        palette_sel = (palette_sel + 1) % n;
-                    continue;
-                }
-                if (key.kind == TD_KEY_UP || key.kind == TD_KEY_BACKTAB) {
-                    if (n > 0)
-                        palette_sel = (palette_sel == 0) ? (n - 1) : (palette_sel - 1);
-                    continue;
-                }
-                if (key.kind == TD_KEY_ENTER) {
-                    td_cmd_t chosen = TD_CMD_NONE;
-
-                    if (n > 0) {
-                        if (palette_sel >= n)
-                            palette_sel = 0;
-                        chosen = td_cmd_at(idxs[palette_sel])->cmd;
-                    }
-                    td_prompt_stop(&prompt);
-                    palette_sel = 0;
-                    if (chosen != TD_CMD_NONE)
-                        td_handle_command(chosen, &exec_ctx, &prompt);
-                    continue;
-                }
-                {
-                    td_prompt_result_t pr = td_prompt_key(&prompt, key);
-
-                    if (pr == TD_PROMPT_CANCEL) {
-                        td_prompt_stop(&prompt);
-                        palette_sel = 0;
-                        td_set_message(msg, sizeof(msg), "palette cancelled");
-                    } else if (pr == TD_PROMPT_CHANGED) {
-                        palette_sel = 0;
-                    }
-                }
-                continue;
-            }
-            td_prompt_result_t pr = td_prompt_key(&prompt, key);
-
-            td_handle_prompt_result(pr, &prompt, &exec_ctx);
-            continue;
-        }
-
-        td_cmd_t cmd = td_input_feed(&input, key);
-
-        td_handle_command(cmd, &exec_ctx, &prompt);
-    }
-
-    if (guide_open)
-        tam_tty_close(&guide_tty);
-    td_term_close(&term);
-    td_prompt_free(&prompt);
     td_stack_free(&stack);
     td_options_free(&opts);
     td_clipboard_free(&clip);

@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui.h"
+#include "utf8.h"
+
 static void td_plot_err(char *err, size_t cap, const char *msg)
 {
     if (err && cap > 0)
@@ -272,8 +275,18 @@ void td_plot_pan_zoom(td_sheet_t *s, int dx, int dy, double zoom_factor,
     }
 }
 
-void td_plot_render(td_term_t *t, const td_sheet_t *s,
-                    const td_view_state_t *state, bool use_braille)
+static void plot_put_cp(tam_tui_t *t, tam_tui_rect_t body, int row, int col,
+                        uint32_t cp, int role)
+{
+    char buf[5];
+    int n = td_utf8_encode(cp, buf);
+
+    buf[n] = '\0';
+    (void)tam_tui_put(t, body, row, col, buf, (size_t)n, role);
+}
+
+void td_plot_render(tam_tui_t *t, tam_tui_rect_t body, const td_sheet_t *s,
+                    bool use_braille, bool utf8)
 {
     const td_plot_meta_t *m;
     int top = 1;
@@ -287,65 +300,56 @@ void td_plot_render(td_term_t *t, const td_sheet_t *s,
     char lbl[32];
     int lx = 0;
 
-    (void)state;
-    if (!t || !t->back || !s || s->kind != TD_SHEET_PLOT || !s->meta)
+    if (!t || !s || s->kind != TD_SHEET_PLOT || !s->meta)
         return;
     m = (const td_plot_meta_t *)s->meta;
-    if (t->rows < 6 || t->cols < 20)
+    if (body.rows < 4 || body.cols < 20)
         return;
 
-    braille = use_braille && t->profile.utf8;
-    bottom = t->rows - 3; /* leave 1 row for X labels + 2 rows for status/mode */
-    plot_w = t->cols - left - 1;
+    braille = use_braille && utf8;
+    bottom = body.rows - 1; /* leave 1 row at bottom of body for X labels */
+    plot_w = body.cols - left - 1;
     plot_h = bottom - top;
     if (plot_w <= 2 || plot_h <= 2)
         return;
 
-    /* Top legend bar on row 0. */
+    /* Top legend bar on body row 0. */
     snprintf(lbl, sizeof(lbl), "Plot (%s): ", m->x_label);
-    td_term_put_str(t, 0, 0, t->cols, lbl,
-                    TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_BOLD);
-    lx = (int)strlen(lbl);
-    for (size_t i = 0; i < m->nseries && lx < t->cols; i++) {
+    lx = tam_tui_put(t, body, 0, 0, lbl, TAM_TUI_NUL, TAM_TUI_ROLE_TITLE);
+    for (size_t i = 0; i < m->nseries && lx < body.cols; i++) {
         char item[64];
-        uint8_t fg = t->profile.colors > 0 ? m->series[i].color : TD_COLOR_DEFAULT;
+        int role = TD_ROLE_PLOT_0 + (int)(i % TD_PLOT_MAX_SERIES);
 
-        snprintf(item, sizeof(item), "%s[%s] ", i == 0 ? "" : "", m->series[i].name);
-        td_term_put_str(t, 0, lx, t->cols - lx, item,
-                        fg, TD_COLOR_DEFAULT, TD_ATTR_BOLD);
-        lx += (int)strlen(item);
+        snprintf(item, sizeof(item), "[%s] ", m->series[i].name);
+        lx += tam_tui_put(t, body, 0, lx, item, TAM_TUI_NUL, role);
     }
 
     /* Y axis labels and border. */
     snprintf(lbl, sizeof(lbl), "%9.3g", m->view_ymax);
-    td_term_put_str(t, top, 0, left - 1, lbl,
-                    TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
+    (void)tam_tui_put(t, body, top, 0, lbl, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
     snprintf(lbl, sizeof(lbl), "%9.3g", (m->view_ymin + m->view_ymax) * 0.5);
-    td_term_put_str(t, top + plot_h / 2, 0, left - 1, lbl,
-                    TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
+    (void)tam_tui_put(t, body, top + plot_h / 2, 0, lbl, TAM_TUI_NUL,
+                      TAM_TUI_ROLE_DIM);
     snprintf(lbl, sizeof(lbl), "%9.3g", m->view_ymin);
-    td_term_put_str(t, bottom - 1, 0, left - 1, lbl,
-                    TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
+    (void)tam_tui_put(t, body, bottom - 1, 0, lbl, TAM_TUI_NUL,
+                      TAM_TUI_ROLE_DIM);
 
-    for (int r = top; r < bottom; r++) {
-        td_term_put_cell(t, r, left - 1, braille ? 0x2502u : (uint32_t)'|',
-                         TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
-    }
-    td_term_put_cell(t, bottom, left - 1, braille ? 0x2514u : (uint32_t)'+',
-                     TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
-    for (int c = left; c < left + plot_w; c++) {
-        td_term_put_cell(t, bottom, c, braille ? 0x2500u : (uint32_t)'-',
-                         TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
-    }
+    for (int r = top; r < bottom; r++)
+        plot_put_cp(t, body, r, left - 1,
+                    braille ? 0x2502u : (uint32_t)'|', TAM_TUI_ROLE_DIM);
+    plot_put_cp(t, body, bottom, left - 1,
+                braille ? 0x2514u : (uint32_t)'+', TAM_TUI_ROLE_DIM);
+    for (int c = left; c < left + plot_w; c++)
+        plot_put_cp(t, body, bottom, c,
+                    braille ? 0x2500u : (uint32_t)'-', TAM_TUI_ROLE_DIM);
 
     snprintf(lbl, sizeof(lbl), "%.3g", m->view_xmin);
-    td_term_put_str(t, bottom, left, 16, lbl,
-                    TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
+    (void)tam_tui_put(t, body, bottom, left, lbl, TAM_TUI_NUL,
+                      TAM_TUI_ROLE_DIM);
     snprintf(lbl, sizeof(lbl), "%.3g", m->view_xmax);
     if ((int)strlen(lbl) < plot_w) {
-        td_term_put_str(t, bottom, left + plot_w - (int)strlen(lbl),
-                        (int)strlen(lbl), lbl,
-                        TD_COLOR_DEFAULT, TD_COLOR_DEFAULT, TD_ATTR_DIM);
+        (void)tam_tui_put(t, body, bottom, left + plot_w - (int)strlen(lbl),
+                          lbl, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
     }
 
     masks = calloc((size_t)(plot_w * plot_h), sizeof(uint8_t));
@@ -394,7 +398,7 @@ void td_plot_render(td_term_t *t, const td_sheet_t *s,
                         masks[idx] |= braille_bits[px % 2][yy % 4];
                     else
                         masks[idx]++;
-                    colors[idx] = ser->color;
+                    colors[idx] = (uint8_t)si;
                 }
             } else {
                 int cx = braille ? (px / 2) : px;
@@ -405,7 +409,7 @@ void td_plot_render(td_term_t *t, const td_sheet_t *s,
                     masks[idx] |= braille_bits[px % 2][py % 4];
                 else
                     masks[idx]++;
-                colors[idx] = ser->color;
+                colors[idx] = (uint8_t)si;
             }
         }
     }
@@ -414,12 +418,12 @@ void td_plot_render(td_term_t *t, const td_sheet_t *s,
         for (int cx = 0; cx < plot_w; cx++) {
             size_t idx = (size_t)cy * (size_t)plot_w + (size_t)cx;
             uint8_t mask = masks[idx];
-            uint8_t fg;
+            int role;
             uint32_t ch;
 
             if (mask == 0)
                 continue;
-            fg = t->profile.colors > 0 ? colors[idx] : TD_COLOR_DEFAULT;
+            role = TD_ROLE_PLOT_0 + (int)(colors[idx] % TD_PLOT_MAX_SERIES);
             if (braille) {
                 ch = 0x2800u | (uint32_t)mask;
             } else {
@@ -428,8 +432,7 @@ void td_plot_render(td_term_t *t, const td_sheet_t *s,
 
                 ch = (uint32_t)ramp[lvl];
             }
-            td_term_put_cell(t, top + cy, left + cx, ch, fg,
-                             TD_COLOR_DEFAULT, TD_ATTR_NONE);
+            plot_put_cp(t, body, top + cy, left + cx, ch, role);
         }
     }
 

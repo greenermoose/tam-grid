@@ -3,8 +3,8 @@
 `tam-grid` is Tamlinux's pure-C17, zero-Python tabular data explorer and
 editor inspired by VisiData, built on `libtam`.
 
-- **Current version:** `1.2.2` (branch `dev`)
-- **Progress:** 8 of 8 phases done (PH01–PH08)
+- **Current version:** `1.3.0` (branch `dev`)
+- **Progress:** 9 of 9 phases done (PH01–PH09)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions marked
   phases through `1.0.0`, post-1.0 patches fix defects/hotspots and minor
   versions add capabilities or structural performance improvements.
@@ -21,6 +21,7 @@ editor inspired by VisiData, built on `libtam`.
 | **PH06** | 0.6.0 | Embedded C expression engine (`td_expr`) and derived/split columns | [P05-expressions.md](plans/P05-expressions.md) | Done (2026-11-13) |
 | **PH07** | 1.0.0 | Metasheets, command palette/help, terminal plotting, extended format loaders | [P06-metasheets-and-v1.md](plans/P06-metasheets-and-v1.md) | Done (2026-11-13) |
 | **PH08** | 1.0.1–1.2.0 | Benchmark harness, `libtam` safety fixes, and large-file performance optimization | [P07-performance-and-libtam.md](plans/P07-performance-and-libtam.md) | Done (2026-11-30) |
+| **PH09** | 1.3.0 | Shared `libtam-tui` terminal interface, keybinding conformance, mouse, and `--binds` | [P09-shared-tui.md](plans/P09-shared-tui.md) | Done (2027-01-01) |
 
 ## Phases and milestones
 
@@ -78,6 +79,12 @@ editor inspired by VisiData, built on `libtam`.
 | **1.0.6** | Rename command and repository from `tam-data` to `tam-grid` | Done (2026-11-30) |
 | **1.1.0** | Streaming JSONL, single-pass `describe`, CSV pre-sizing with `madvise` | Done (2026-11-30) |
 | **1.2.0** | String sort key caching, compact `td_val_t`, further JSONL/describe tuning, cold-start | Done (2026-11-30) |
+
+### Phase PH09: Shared terminal interface (1.3.0) — [P09-shared-tui.md](plans/P09-shared-tui.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **1.3.0** | Port onto `libtam-tui`, remove private `td_term`/`td_input`/`td_prompt`, conform keys to `tam-idol`, add mouse and `--binds` | Done (2027-01-01) |
 
 ## How a milestone is done
 

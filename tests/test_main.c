@@ -16,8 +16,8 @@ int main(void)
     test_expr();
     test_sheet();
     test_csv();
-    test_term();
-    test_input();
+    test_binds();
+    test_ui();
     test_clipboard();
     test_cmdlog();
     test_agg();

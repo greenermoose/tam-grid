@@ -1,0 +1,7 @@
+keys/
+
+Keybindings reference (`keybindings.md`) for `tam-grid`, linked to the
+Tamlinux keybinding standard in `tam-idol`.
+
+Read `keybindings.md` for default bindings, mouse actions, custom
+keyfile configuration (`tam-grid.keys`), and migration history.

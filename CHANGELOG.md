@@ -3,6 +3,13 @@
 All notable changes to `tam-grid` are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2027-01-01
+
+### Changed
+- Ported onto the shared `libtam-tui` terminal interface (`libtam >= 0.64.1`), removing the private terminal engine, key reader, prefix machine, and prompt editor.
+- Added pointer support (header click/sort, cell click/dive, right-click context menu, scroll wheel, clickable footer hints), `--binds`, shared user keyfiles (`tam-grid.keys`), live key reload, and shared Guide (`g` / `Ctrl+G`).
+- Migrated keybindings to the `tam-idol` standard (`Ctrl+B` -> `PageUp`/`b`, `Ctrl+F` -> `find`, `Space` -> `page-down`, `Ctrl+E` -> Commands, `Ctrl+Q` -> `quit`, `Ctrl+P` -> `pause`, keeping `Home`/`End` as first/last column).
+
 ## [1.2.4] - 2027-01-01
 
 ### Changed

@@ -3,13 +3,15 @@ WHATNOW
 What tam-grid is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W12
+Updated: 2027-01-01, with W13
 
 
 STATE
 
-  1.2.3 on dev (W11): Ctrl+G and Meta+G open and close the help sheet.
-  Plain g stays its prefix key until Fred decides.
+  1.3.0 on dev (W13, NB48): ported onto libtam-tui (shared screen,
+  prompts, confirmations, menus, Guide, --binds, live key reload, mouse),
+  removed private term/input engines, and conformed keys to tam-idol
+  (keeping Home/End as first/last column). Not installed.
 
   1.2.4 on dev (W12): Fred decided. The two-key commands start with ,
   and plain g opens and closes the help sheet.

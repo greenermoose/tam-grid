@@ -4,9 +4,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include <tam_tui.h>
+
 #include "sheet.h"
-#include "tam-grid.h"
-#include "term.h"
 
 #define TD_PLOT_MAX_SERIES 8
 
@@ -42,7 +42,7 @@ td_sheet_t *td_plot_sheet_build(const td_sheet_t *src, bool all_numeric,
                                 char *err, size_t err_cap);
 void td_plot_pan_zoom(td_sheet_t *s, int dx, int dy, double zoom_factor,
                       bool reset);
-void td_plot_render(td_term_t *t, const td_sheet_t *s,
-                    const td_view_state_t *state, bool use_braille);
+void td_plot_render(tam_tui_t *t, tam_tui_rect_t body, const td_sheet_t *s,
+                    bool use_braille, bool utf8);
 
 #endif /* TD_PLOT_H */

@@ -70,7 +70,7 @@ void test_cmdlog(void)
     ctx.stack = &st;
     ctx.clip = &clip;
     ctx.cmdlog = &log;
-    ctx.term = NULL;
+    ctx.term_rows = 24;
     ctx.msg = msg;
     ctx.msg_cap = sizeof(msg);
     ctx.quit = &quit;

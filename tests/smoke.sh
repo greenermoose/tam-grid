@@ -14,10 +14,18 @@ case "$ver" in
 esac
 
 help_out="$("$BIN" --help)"
-for pat in "usage: tam-grid " "--json" "--jsonl" "--ini" "--fwf" "--ps" "Space / Ctrl+H" "S / ,S / C / ,C / O"; do
+for pat in "usage: tam-grid " "--json" "--jsonl" "--ini" "--fwf" "--ps" "--binds" "Ctrl+E / g / Ctrl+G" "S / ,S / C / ,C / O"; do
     case "$help_out" in
         *"$pat"*) ;;
         *) echo "FAIL: --help missing '$pat'" >&2; exit 1 ;;
+    esac
+done
+
+binds_out="$("$BIN" --binds)"
+for pat in "default	Ctrl+G	guidance" "default	Ctrl+E	execute" "default	Ctrl+F	find" "default	Ctrl+S	save" "comma-z	d	clear-selected" "plot	+	plot-zoom-in"; do
+    case "$binds_out" in
+        *"$pat"*) ;;
+        *) echo "FAIL: --binds missing '$pat'" >&2; exit 1 ;;
     esac
 done
 

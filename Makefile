@@ -1,9 +1,9 @@
 # tam-grid - terminal spreadsheet multitool
 #
-# Phase 0: strict C17 build linking libtam statically, plus an ASan/UBSan
-# unit-test harness. libtam 0.10.0 or later is discovered with
-# `pkg-config libtam`; set LIBTAM_PREFIX (or LIBTAM_CFLAGS/LIBTAM_LIBS) for a
-# prefix outside pkg-config's default search path.
+# Phase 0: strict C17 build linking libtam and libtam-tui statically, plus an
+# ASan/UBSan unit-test harness. libtam 0.64.1 or later is discovered with
+# `pkg-config libtam-tui`; set LIBTAM_PREFIX for a prefix outside pkg-config's
+# default search path.
 
 LUA      ?= lua5.5
 TIMING   ?= 1
@@ -39,26 +39,21 @@ endif
 BINDIR   ?= $(PREFIX)/bin
 
 PKG_CONFIG ?= pkg-config
-ifndef LIBTAM_PREFIX
-  ifeq ($(origin LIBTAM_LIBS),undefined)
-    ifneq ($(wildcard $(PREFIX)/include/tam.h),)
-      LIBTAM_PREFIX := $(PREFIX)
-    else ifneq ($(wildcard $(HOME)/.local/include/tam.h),)
-      LIBTAM_PREFIX := $(HOME)/.local
-    else ifneq ($(wildcard $(HOME)/.local/dev/include/tam.h),)
-      LIBTAM_PREFIX := $(HOME)/.local/dev
-    endif
-  endif
+LIBTAM_MIN := 0.64.1
+ifneq ($(LIBTAM_PREFIX),)
+ifeq ($(wildcard $(LIBTAM_PREFIX)/lib/pkgconfig/libtam.pc),)
+$(error LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no lib/pkgconfig/libtam.pc)
 endif
-ifdef LIBTAM_PREFIX
-LIBTAM_CFLAGS ?= -I$(LIBTAM_PREFIX)/include
-LIBTAM_LIBS   ?= -L$(LIBTAM_PREFIX)/lib -ltam
-LIBTAM_ERROR  := $(if $(shell grep -s -l tam_fd_read_all $(LIBTAM_PREFIX)/include/tam.h),,LIBTAM_PREFIX=$(LIBTAM_PREFIX) has no libtam 0.20.7 or later include/tam.h)
-else ifeq ($(origin LIBTAM_LIBS),undefined)
-LIBTAM_FOUND  := $(shell $(PKG_CONFIG) --atleast-version=0.20.7 libtam 2>/dev/null && echo yes)
-LIBTAM_CFLAGS := $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --cflags libtam))
-LIBTAM_LIBS   := $(if $(LIBTAM_FOUND),$(shell $(PKG_CONFIG) --libs libtam))
-LIBTAM_ERROR  := $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam 0.20.7 or later)
+endif
+PKG_CONFIG_PATH := $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib/pkgconfig:)$(if $(PKG_CONFIG_PATH),$(PKG_CONFIG_PATH):)$(HOME)/.local/lib/pkgconfig
+export PKG_CONFIG_PATH
+
+ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
+LIBTAM_FOUND    := $(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam-tui 2>/dev/null && echo yes)
+LIBTAM_CFLAGS   := $(if $(LIBTAM_FOUND),$(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --cflags libtam-tui))
+LIBTAM_LIBS     := $(if $(LIBTAM_FOUND),$(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --libs libtam-tui))
+LIBTAM_ARCHIVES := $(if $(LIBTAM_FOUND),$(shell PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" $(PKG_CONFIG) --variable=archives libtam-tui))
+LIBTAM_ERROR    := $(if $(LIBTAM_FOUND),,$(PKG_CONFIG) cannot find libtam-tui $(LIBTAM_MIN) or later)
 endif
 
 LDFLAGS  ?=
@@ -66,14 +61,15 @@ LDLIBS   ?= -lm
 
 TD_BUILD_ID := $(shell git -C $(CURDIR) describe --always --dirty 2>/dev/null)
 
-BUILD    := build
+BUILD     := build
 BIN       := $(BUILD)/tam-grid
 TEST_BIN  := $(BUILD)/test_tam-grid
+PTY_BIN   := $(BUILD)/test_pty
 BENCH_BIN := $(BUILD)/bench_tam-grid
 
 SRC := src/arena.c src/val.c src/expr.c src/sheet.c src/csv.c src/json.c \
-       src/formats.c src/options.c src/metasheets.c src/plot.c src/term.c \
-       src/input.c src/clipboard.c src/cmdlog.c src/agg.c src/tam-grid.c
+       src/formats.c src/options.c src/metasheets.c src/plot.c src/binds.c \
+       src/ui.c src/clipboard.c src/cmdlog.c src/agg.c src/tam-grid.c
 VERSION_FILE := VERSION
 TD_VERSION := $(shell tr -d '[:space:]' < $(VERSION_FILE))
 TD_VERSION_MAJOR := $(shell echo $(TD_VERSION) | cut -d. -f1)
@@ -110,12 +106,12 @@ src/version.h: $(VERSION_FILE)
 OBJS      := $(SRC:src/%.c=$(BUILD)/obj/%.o)
 TEST_SRCS := tests/test_main.c tests/test_arena.c tests/test_val.c \
              tests/test_expr.c tests/test_sheet.c tests/test_csv.c \
-             tests/test_term.c tests/test_input.c tests/test_clipboard.c \
+             tests/test_binds.c tests/test_ui.c tests/test_clipboard.c \
              tests/test_cmdlog.c tests/test_agg.c tests/test_metasheets.c \
              tests/test_plot.c tests/test_formats.c
 TEST_OBJS := $(TEST_SRCS:tests/%.c=$(BUILD)/test/%.o) \
              $(SRC:src/%.c=$(BUILD)/test/src/%.o)
-BENCH_OBJS := $(filter-out $(BUILD)/obj/tam-grid.o,$(OBJS)) \
+BENCH_OBJS := $(filter-out $(BUILD)/obj/tam-grid.o $(BUILD)/obj/ui.o $(BUILD)/obj/binds.o,$(OBJS)) \
               $(BUILD)/bench_obj/bench_tam_grid.o
 
 TEST_CFLAGS  ?= -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
@@ -149,22 +145,21 @@ $(BUILD)/.flags: FORCE | $(BUILD)
 libtam-check:
 ifneq ($(LIBTAM_ERROR),)
 	@printf '%s\n' 'tam-grid: cannot build: $(LIBTAM_ERROR).' \
-		'  Install libtam 0.20.7 or later first:   make -C <libtam checkout> install PREFIX=<prefix>' \
+		'  Install libtam $(LIBTAM_MIN) or later first:   make -C <libtam checkout> install install-keymap PREFIX=<prefix>' \
 		'  then let pkg-config see it:   export PKG_CONFIG_PATH=<prefix>/lib/pkgconfig' \
 		'  or name the prefix:   make LIBTAM_PREFIX=<prefix>' >&2
 	@exit 1
 endif
 
 # Only the program and benchmark report the Git identity.
-IDENTITY_OBJS := $(BUILD)/obj/tam-grid.o $(BUILD)/test/src/tam-grid.o $(BUILD)/bench_obj/bench_tam_grid.o
+IDENTITY_OBJS := $(BUILD)/obj/tam-grid.o $(BUILD)/obj/ui.o $(BUILD)/test/src/tam-grid.o $(BUILD)/test/src/ui.o $(BUILD)/bench_obj/bench_tam_grid.o
 $(IDENTITY_OBJS): src/version.h $(BUILD)/.identity
 $(IDENTITY_OBJS): private CPPFLAGS += -DTD_BUILD_ID=\"$(TD_BUILD_ID)\"
 
 $(BUILD)/.identity: FORCE | $(BUILD)
 	@printf '%s\n' '$(TD_BUILD_ID)' | cmp -s - $@ || printf '%s\n' '$(TD_BUILD_ID)' > $@
 
-LIBTAM_ARCHIVE ?= $(or $(filter %.a,$(LIBTAM_LIBS)),$(wildcard $(if $(LIBTAM_PREFIX),$(LIBTAM_PREFIX)/lib,$(shell $(PKG_CONFIG) --variable=libdir libtam))/libtam.a))
-$(BIN) $(TEST_BIN) $(BENCH_BIN): $(LIBTAM_ARCHIVE)
+$(BIN) $(TEST_BIN) $(PTY_BIN) $(BENCH_BIN): $(LIBTAM_ARCHIVES)
 
 -include $(OBJS:.o=.d) $(TEST_OBJS:.o=.d) $(BENCH_OBJS:.o=.d)
 
@@ -185,12 +180,17 @@ $(TEST_BIN): $(TEST_OBJS) | $(BUILD)
 	$(CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $(TEST_OBJS) $(LDFLAGS) \
 		$(LIBTAM_LIBS) $(LDLIBS) -o $@
 
+$(PTY_BIN): tests/test_pty.c $(BUILD)/.flags | $(BUILD) libtam-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(TEST_CFLAGS) $(TEST_LDFLAGS) $(LIBTAM_CFLAGS) \
+		$< $(LDFLAGS) $(LIBTAM_LIBS) $(LDLIBS) -lutil -o $@
+
 test:
 	+@$(RUN_SESSION) "tam-grid: test" $(MAKE) --no-print-directory _test
 
 _test:
-	+@$(RUN_STAGE) "Build unit tests" $(MAKE) $(PAR) --no-print-directory $(TEST_BIN)
+	+@$(RUN_STAGE) "Build unit tests" $(MAKE) $(PAR) --no-print-directory $(BIN) $(TEST_BIN) $(PTY_BIN)
 	@$(RUN_STAGE) "Unit tests" env ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./$(TEST_BIN)
+	@$(RUN_STAGE) "PTY tests" env ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 ./$(PTY_BIN) ./$(BIN)
 
 smoke:
 	+@$(RUN_SESSION) "tam-grid: smoke" $(MAKE) --no-print-directory _smoke
